@@ -81,6 +81,13 @@ export const CUSTOM_SKILLS: CustomSkill[] = [
     allowedAgents: ['orchestrator'],
     sourcePath: 'src/skills/worktrees',
   },
+  {
+    name: 'translate-md',
+    description:
+      'Translate markdown files to Simplified Chinese while preserving all formatting',
+    allowedAgents: ['orchestrator'],
+    sourcePath: 'src/skills/translate-md',
+  },
 ];
 
 /**

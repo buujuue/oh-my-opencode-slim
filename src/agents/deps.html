@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>src/agents/ 依赖关系图</title>
+<style>
+  :root {
+    --bg: #f8f9fa;
+    --card-bg: #fff;
+    --border: #e1e4e8;
+    --text: #24292f;
+    --text-muted: #57606a;
+    --accent: #0969da;
+    --accent-light: #ddf4ff;
+    --green: #2da44e;
+    --green-light: #dafbe1;
+    --orange: #d4920b;
+    --orange-light: #fff8c5;
+    --purple: #8250df;
+    --purple-light: #f0e6ff;
+    --red: #cf222e;
+    --red-light: #ffebe9;
+    --teal: #1b7c83;
+    --teal-light: #ddf4f0;
+    --pink: #c01c7a;
+    --pink-light: #ffe6f0;
+    --gray: #656d76;
+    --gray-light: #f0f1f3;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans SC', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.6;
+    padding: 0;
+  }
+
+  header {
+    background: linear-gradient(135deg, #24292f 0%, #0969da 100%);
+    color: #fff;
+    padding: 48px 32px;
+    text-align: center;
+  }
+  header h1 { font-size: 2rem; margin-bottom: 8px; }
+  header p { opacity: 0.85; font-size: 1rem; max-width: 640px; margin: 0 auto; }
+
+  .container { max-width: 1200px; margin: 0 auto; padding: 32px 24px; }
+
+  /* Section */
+  .section { margin-bottom: 48px; }
+  .section-title {
+    font-size: 1.4rem;
+    font-weight: 600;
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .section-title .badge {
+    font-size: 0.7rem;
+    font-weight: 500;
+    background: var(--accent-light);
+    color: var(--accent);
+    padding: 2px 10px;
+    border-radius: 99px;
+  }
+
+  /* Architecture Diagram */
+  .arch-container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 20px;
+    padding: 32px 16px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow-x: auto;
+  }
+
+  .arch-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .arch-box {
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 12px 20px;
+    text-align: center;
+    min-width: 120px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    position: relative;
+    transition: transform 0.15s;
+  }
+  .arch-box:hover { transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.1); }
+
+  .arch-box.primary {
+    background: var(--accent-light);
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+  .arch-box.subagent {
+    background: var(--green-light);
+    border-color: var(--green);
+    color: #1a7f37;
+  }
+  .arch-box.internal {
+    background: var(--gray-light);
+    border-color: var(--gray);
+    color: var(--gray);
+  }
+  .arch-box.custom {
+    background: var(--orange-light);
+    border-color: var(--orange);
+    color: #7a5a00;
+  }
+  .arch-box.external {
+    background: var(--purple-light);
+    border-color: var(--purple);
+    color: var(--purple);
+  }
+  .arch-box.readonly {
+    border-style: dashed;
+  }
+  .arch-box.writable {
+    border-style: solid;
+  }
+
+  .arch-arrow {
+    font-size: 1.5rem;
+    color: var(--text-muted);
+    flex-shrink: 0;
+  }
+
+  .arch-label {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-align: center;
+    margin-top: 4px;
+  }
+
+  /* File Cards */
+  .file-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 16px;
+  }
+
+  .file-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    transition: box-shadow 0.15s;
+  }
+  .file-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+
+  .file-card-header {
+    padding: 12px 16px;
+    font-weight: 600;
+    font-size: 0.95rem;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid var(--border);
+  }
+  .file-card-header .tag {
+    font-size: 0.65rem;
+    font-weight: 500;
+    padding: 1px 8px;
+    border-radius: 99px;
+    margin-left: auto;
+  }
+  .tag.subagent { background: var(--green-light); color: #1a7f37; }
+  .tag.primary { background: var(--accent-light); color: var(--accent); }
+  .tag.internal { background: var(--gray-light); color: var(--gray); }
+  .tag.utility { background: var(--orange-light); color: #7a5a00; }
+
+  .file-card-body { padding: 12px 16px; font-size: 0.85rem; }
+  .file-card-body p { margin-bottom: 8px; color: var(--text-muted); }
+  .file-card-body ul { list-style: none; padding: 0; }
+  .file-card-body li {
+    padding: 3px 0;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .file-card-body li::before {
+    content: '';
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+  .dep-local::before { background: var(--accent); }
+  .dep-config::before { background: var(--orange); }
+  .dep-sdk::before { background: var(--purple); }
+  .dep-util::before { background: var(--teal); }
+
+  /* Dependency Detail Table */
+  .dep-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    font-size: 0.85rem;
+  }
+  .dep-table th {
+    background: #f0f2f5;
+    text-align: left;
+    padding: 10px 14px;
+    font-weight: 600;
+    border-bottom: 1px solid var(--border);
+  }
+  .dep-table td {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .dep-table tr:last-child td { border-bottom: none; }
+  .dep-table .file-cell {
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--accent);
+  }
+  .dep-table .dep-list { display: flex; flex-wrap: wrap; gap: 4px; }
+  .dep-table .dep-chip {
+    font-size: 0.75rem;
+    padding: 2px 8px;
+    border-radius: 4px;
+    background: var(--gray-light);
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+  .dep-chip.local { background: var(--accent-light); color: var(--accent); }
+  .dep-chip.config { background: var(--orange-light); color: #7a5a00; }
+  .dep-chip.sdk { background: var(--purple-light); color: var(--purple); }
+  .dep-chip.util { background: var(--teal-light); color: var(--teal); }
+  .dep-chip.cli { background: var(--pink-light); color: var(--pink); }
+  .dep-chip.none { background: var(--gray-light); color: var(--gray); font-style: italic; }
+
+  /* Legend */
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding: 12px 16px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 16px;
+  }
+  .legend-item {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+  .legend-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    display: inline-block;
+  }
+  .legend-dot.local { background: var(--accent); }
+  .legend-dot.config { background: var(--orange); }
+  .legend-dot.sdk { background: var(--purple); }
+  .legend-dot.util { background: var(--teal); }
+  .legend-dot.cli { background: var(--pink); }
+
+  .legend-line {
+    display: inline-block;
+    width: 24px;
+    height: 2px;
+    border-radius: 1px;
+    margin-right: 4px;
+  }
+  .legend-line.solid { background: var(--green); border: none; }
+  .legend-line.dashed { background: transparent; border-top: 2px dashed var(--green); }
+
+  /* Summary stats */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+    margin-bottom: 24px;
+  }
+  .stat-card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    text-align: center;
+  }
+  .stat-card .num {
+    font-size: 1.8rem;
+    font-weight: 700;
+    color: var(--accent);
+  }
+  .stat-card .label {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  /* Tags for file card header */
+  .file-icon {
+    width: 20px;
+    height: 20px;
+    border-radius: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.65rem;
+    font-weight: 700;
+    color: #fff;
+    flex-shrink: 0;
+  }
+  .file-icon.factory { background: var(--green); }
+  .file-icon.core { background: var(--accent); }
+  .file-icon.util { background: var(--orange); }
+  .file-icon.hidden { background: var(--gray); }
+
+  /* Responsive */
+  @media (max-width: 768px) {
+    header { padding: 28px 16px; }
+    header h1 { font-size: 1.5rem; }
+    .file-grid { grid-template-columns: 1fr; }
+    .arch-row { flex-direction: column; }
+    .arch-arrow { transform: rotate(90deg); }
+    .dep-table { font-size: 0.75rem; }
+    .dep-table .file-cell { white-space: normal; }
+  }
+
+  /* Flow lines (pure CSS) */
+  .flow-container { position: relative; }
+  .flow-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 8px 0;
+    flex-wrap: wrap;
+  }
+  .flow-node {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 6px;
+    font-size: 0.8rem;
+    font-weight: 500;
+    border: 1.5px solid var(--border);
+  }
+  .flow-node.step { background: var(--accent-light); border-color: var(--accent); color: var(--accent); }
+  .flow-node.sub { background: var(--green-light); border-color: var(--green); color: #1a7f37; }
+  .flow-node.util { background: var(--orange-light); border-color: var(--orange); color: #7a5a00; }
+  .flow-arrow { color: var(--text-muted); font-size: 1.2rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📦 src/agents/ 依赖关系详解</h1>
+  <p>oh-my-opencode-slim 的 Agent 定义、注册与配置模块，共 11 个核心源文件</p>
+</header>
+
+<div class="container">
+
+  <!-- 统计概览 -->
+  <div class="section">
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="num">11</div>
+        <div class="label">源文件（.ts）</div>
+      </div>
+      <div class="stat-card">
+        <div class="num">1</div>
+        <div class="label">共享类型文件（orchestrator.ts）</div>
+      </div>
+      <div class="stat-card">
+        <div class="num">8</div>
+        <div class="label">内置子 Agent 工厂</div>
+      </div>
+      <div class="stat-card">
+        <div class="num">4</div>
+        <div class="label">外部依赖来源</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 架构概览图 -->
+  <div class="section">
+    <h2 class="section-title">架构总览 <span class="badge">Topology</span></h2>
+
+    <div class="arch-container">
+      <div class="flow-row">
+        <span class="flow-node step">getAgentConfigs(config)</span>
+        <span class="flow-arrow">→</span>
+        <span class="flow-node step">createAgents(config)</span>
+      </div>
+
+      <div style="font-size:0.8rem;color:var(--text-muted);margin:4px 0">↓ 内部流程</div>
+
+      <div style="display:flex;flex-direction:column;gap:6px;align-items:center">
+        <div class="flow-row">
+          <span class="flow-node util">getDisabledAgents()</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-node util">getAgentOverride()</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-node util">loadAgentPrompt()</span>
+        </div>
+        <div class="flow-arrow" style="transform:rotate(0)">↓</div>
+        <div class="flow-row">
+          <span class="flow-node step">8× 子 Agent 工厂</span>
+          <span class="flow-node step">N× 自定义 Agent</span>
+          <span class="flow-node step">N× ACP Agent</span>
+        </div>
+        <div class="flow-arrow" style="transform:rotate(0)">↓</div>
+        <div class="flow-row">
+          <span class="flow-node sub">applyOverrides()</span>
+          <span class="flow-node sub">applyDefaultPermissions()</span>
+          <span class="flow-node sub">injectDisplayNames()</span>
+        </div>
+        <div class="flow-arrow" style="transform:rotate(0)">↓</div>
+        <div class="flow-row">
+          <span class="flow-node step">createOrchestratorAgent()</span>
+          <span class="flow-arrow">→</span>
+          <span class="flow-node step">返回 [orchestrator, ...agents]</span>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin-top:12px;display:flex;flex-wrap:wrap;gap:12px">
+      <div style="display:flex;align-items:center;gap:4px;font-size:0.8rem;color:var(--text-muted)">
+        <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--accent)"></span> orchestrator
+      </div>
+      <div style="display:flex;align-items:center;gap:4px;font-size:0.8rem;color:var(--text-muted)">
+        <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--green)"></span> 子 Agent
+      </div>
+      <div style="display:flex;align-items:center;gap:4px;font-size:0.8rem;color:var(--text-muted)">
+        <span style="display:inline-block;width:12px;height:12px;border-radius:50%;background:var(--orange)"></span> 配置/工具函数
+      </div>
+    </div>
+  </div>
+
+  <!-- 依赖关系图 -->
+  <div class="section">
+    <h2 class="section-title">依赖关系图 <span class="badge">Graph</span></h2>
+
+    <div class="legend">
+      <span class="legend-item"><span class="legend-dot local"></span> agents/ 内部依赖</span>
+      <span class="legend-item"><span class="legend-dot config"></span> config/ 依赖</span>
+      <span class="legend-item"><span class="legend-dot sdk"></span> SDK 外部依赖</span>
+      <span class="legend-item"><span class="legend-dot util"></span> utils/ 依赖</span>
+      <span class="legend-item"><span class="legend-dot cli"></span> cli/ 依赖</span>
+    </div>
+
+    <table class="dep-table">
+      <thead>
+        <tr>
+          <th style="width:120px">源文件</th>
+          <th>角色</th>
+          <th>内部依赖（agents 内）</th>
+          <th>外部依赖（项目其他模块）</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td class="file-cell">index.ts</td>
+          <td><strong>入口注册表</strong> — 汇总所有 Agent 定义，应用覆盖配置与权限</td>
+          <td>
+            <span class="dep-chip local">./orchestrator</span>
+            <span class="dep-chip local">./council</span>
+            <span class="dep-chip local">./councillor</span>
+            <span class="dep-chip local">./designer</span>
+            <span class="dep-chip local">./explorer</span>
+            <span class="dep-chip local">./fixer</span>
+            <span class="dep-chip local">./librarian</span>
+            <span class="dep-chip local">./observer</span>
+            <span class="dep-chip local">./oracle</span>
+          </td>
+          <td>
+            <span class="dep-chip config">../config (aliases, overrides, models)</span>
+            <span class="dep-chip config">../config/agent-mcps</span>
+            <span class="dep-chip cli">../cli/skills</span>
+            <span class="dep-chip sdk">@opencode-ai/sdk/v2</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="file-cell">orchestrator.ts</td>
+          <td><strong>核心类型 + 编排器工厂</strong> — 定义 AgentDefinition 接口、resolvePrompt、编排器 prompt 模板</td>
+          <td><span class="dep-chip none">—</span></td>
+          <td>
+            <span class="dep-chip config">../config (WRITABLE_FILE_OPERATIONS_RULES)</span>
+            <span class="dep-chip sdk">@opencode-ai/sdk/v2</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="file-cell">permissions.ts</td>
+          <td><strong>权限工具</strong> — 只读 Agent 白名单权限定义</td>
+          <td><span class="dep-chip none">—</span></td>
+          <td><span class="dep-chip none">—</span></td>
+        </tr>
+        <tr>
+          <td class="file-cell">council.ts</td>
+          <td><strong>委员会 Agent</strong> — 多 LLM 共识引擎，跑多个 councillor 并综合结果</td>
+          <td>
+            <span class="dep-chip local">./orchestrator</span>
+            <span class="dep-chip local">./permissions</span>
+          </td>
+          <td>
+            <span class="dep-chip config">../config (READONLY_FILE_OPERATIONS_RULES)</span>
+            <span class="dep-chip util">../utils/session</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="file-cell">councillor.ts</td>
+          <td><strong>委员 Agent（内部）</strong> — council 中的单个投票成员，只读咨询</td>
+          <td>
+            <span class="dep-chip local">./orchestrator</span>
+            <span class="dep-chip local">./permissions</span>
+          </td>
+          <td>
+            <span class="dep-chip config">../config (NO_SHELL_READONLY_FILE_OPERATIONS_RULES)</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="file-cell">explorer.ts</td>
+          <td><strong>探索者 Agent</strong> — 快速代码库搜索与导航</td>
+          <td><span class="dep-chip local">./orchestrator</span></td>
+          <td>
+            <span class="dep-chip config">../config (READONLY_FILE_OPERATIONS_RULES)</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="file-cell">librarian.ts</td>
+          <td><strong>图书管理员 Agent</strong> — 外部文档和库研究</td>
+          <td><span class="dep-chip local">./orchestrator</span></td>
+          <td>
+            <span class="dep-chip config">../config (READONLY_FILE_OPERATIONS_RULES)</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="file-cell">oracle.ts</td>
+          <td><strong>先知 Agent</strong> — 架构决策、复杂调试、代码审查</td>
+          <td><span class="dep-chip local">./orchestrator</span></td>
+          <td>
+            <span class="dep-chip config">../config (READONLY_FILE_OPERATIONS_RULES)</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="file-cell">observer.ts</td>
+          <td><strong>观察者 Agent</strong> — 图像/PDF/截图视觉分析</td>
+          <td><span class="dep-chip local">./orchestrator</span></td>
+          <td>
+            <span class="dep-chip config">../config (READONLY_FILE_OPERATIONS_RULES)</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="file-cell">fixer.ts</td>
+          <td><strong>修复者 Agent</strong> — 有界实现与快速执行</td>
+          <td><span class="dep-chip local">./orchestrator</span></td>
+          <td>
+            <span class="dep-chip config">../config (WRITABLE_FILE_OPERATIONS_RULES)</span>
+          </td>
+        </tr>
+        <tr>
+          <td class="file-cell">designer.ts</td>
+          <td><strong>设计师 Agent</strong> — UI/UX 设计、审查与实现</td>
+          <td><span class="dep-chip local">./orchestrator</span></td>
+          <td>
+            <span class="dep-chip config">../config (WRITABLE_FILE_OPERATIONS_RULES)</span>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- 逐文件详解 -->
+  <div class="section">
+    <h2 class="section-title">逐文件详解 <span class="badge">Details</span></h2>
+
+    <div class="file-grid">
+
+      <!-- orchestrator.ts -->
+      <div class="file-card">
+        <div class="file-card-header">
+          <span class="file-icon core">O</span>
+          orchestrator.ts
+          <span class="tag primary">核心</span>
+        </div>
+        <div class="file-card-body">
+          <p>整个 Agent 系统的基石。定义了核心类型 <code>AgentDefinition</code> 以及在所有工厂间共享的 <code>resolvePrompt()</code> 函数。</p>
+          <ul>
+            <li class="dep-sdk">@opencode-ai/sdk/v2 — AgentConfig 类型</li>
+            <li class="dep-config">../config — WRITABLE_FILE_OPERATIONS_RULES</li>
+          </ul>
+          <p style="margin-top:6px">
+            <strong>提供:</strong> AgentDefinition 接口、resolvePrompt、buildOrchestratorPrompt（编排器完整 prompt 模板）、createOrchestratorAgent
+          </p>
+        </div>
+      </div>
+
+      <!-- permissions.ts -->
+      <div class="file-card">
+        <div class="file-card-header">
+          <span class="file-icon util">P</span>
+          permissions.ts
+          <span class="tag utility">工具</span>
+        </div>
+        <div class="file-card-body">
+          <p>零依赖的纯工具文件。提供 <code>createReadOnlyAgentPermission()</code> 函数，生成通配 deny + 只读 allow 的权限对象。</p>
+          <ul>
+            <li class="dep-none" style="list-style:none">✅ 无任何导入依赖</li>
+          </ul>
+          <p style="margin-top:6px">
+            <strong>被依赖于:</strong> council.ts、councillor.ts
+          </p>
+        </div>
+      </div>
+
+      <!-- index.ts -->
+      <div class="file-card">
+        <div class="file-card-header">
+          <span class="file-icon core">I</span>
+          index.ts
+          <span class="tag primary">入口</span>
+        </div>
+        <div class="file-card-body">
+          <p>模块的唯一公共入口。<code>createAgents()</code> 编排整个 Agent 构建流水线：收集所有子 Agent、自定义 Agent 和 ACP Agent，应用覆盖与权限，最后创建编排器。</p>
+          <ul>
+            <li class="dep-local">9 个内部 Agent 工厂</li>
+            <li class="dep-config">../config — 别名、覆盖、模型常量</li>
+            <li class="dep-config">../config/agent-mcps — MCP 白名单</li>
+            <li class="dep-cli">../cli/skills — 技能权限解析</li>
+            <li class="dep-sdk">@opencode-ai/sdk/v2 — SDK AgentConfig</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- explorer.ts -->
+      <div class="file-card">
+        <div class="file-card-header">
+          <span class="file-icon factory">E</span>
+          explorer.ts
+          <span class="tag subagent">子 Agent</span>
+        </div>
+        <div class="file-card-body">
+          <p><strong>🌐 只读 — 代码库搜索专家</strong></p>
+          <p>快速代码库重探，返回压缩上下文。支持 glob、grep、AST 查询。速度 2× orchestrator，成本 1/2。</p>
+          <ul>
+            <li class="dep-local">./orchestrator — AgentDefinition 类型</li>
+            <li class="dep-config">../config — READONLY_FILE_OPERATIONS_RULES</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- librarian.ts -->
+      <div class="file-card">
+        <div class="file-card-header">
+          <span class="file-icon factory">L</span>
+          librarian.ts
+          <span class="tag subagent">子 Agent</span>
+        </div>
+        <div class="file-card-body">
+          <p><strong>📚 只读 — 外部知识研究专家</strong></p>
+          <p>库文档、API 参考、GitHub 示例、Bug 调研。支持 websearch、gh_grep、MCP 文档源。</p>
+          <ul>
+            <li class="dep-local">./orchestrator — AgentDefinition 类型</li>
+            <li class="dep-config">../config — READONLY_FILE_OPERATIONS_RULES</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- oracle.ts -->
+      <div class="file-card">
+        <div class="file-card-header">
+          <span class="file-icon factory">O</span>
+          oracle.ts
+          <span class="tag subagent">子 Agent</span>
+        </div>
+        <div class="file-card-body">
+          <p><strong>🔮 只读 — 战略技术顾问</strong></p>
+          <p>架构决策、复杂调试、代码审查、简化建议。5× better decision maker，同成本。</p>
+          <ul>
+            <li class="dep-local">./orchestrator — AgentDefinition 类型</li>
+            <li class="dep-config">../config — READONLY_FILE_OPERATIONS_RULES</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- observer.ts -->
+      <div class="file-card">
+        <div class="file-card-header">
+          <span class="file-icon factory">V</span>
+          observer.ts
+          <span class="tag subagent">子 Agent</span>
+        </div>
+        <div class="file-card-body">
+          <p><strong>👁️ 只读 — 视觉/媒体分析专家</strong></p>
+          <p>分析图像、截图、PDF、图表。从编排器上下文隔离原始文件字节，返回结构化文本。</p>
+          <ul>
+            <li class="dep-local">./orchestrator — AgentDefinition 类型</li>
+            <li class="dep-config">../config — READONLY_FILE_OPERATIONS_RULES</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- fixer.ts -->
+      <div class="file-card">
+        <div class="file-card-header">
+          <span class="file-icon factory">F</span>
+          fixer.ts
+          <span class="tag subagent">子 Agent</span>
+        </div>
+        <div class="file-card-body">
+          <p><strong>🔧 可写 — 有界实现专家</strong></p>
+          <p>快速执行明确定义的任务，无研究/架构决策权限。速度 2× orchestrator，成本 1/2。</p>
+          <ul>
+            <li class="dep-local">./orchestrator — AgentDefinition 类型</li>
+            <li class="dep-config">../config — WRITABLE_FILE_OPERATIONS_RULES</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- designer.ts -->
+      <div class="file-card">
+        <div class="file-card-header">
+          <span class="file-icon factory">D</span>
+          designer.ts
+          <span class="tag subagent">子 Agent</span>
+        </div>
+        <div class="file-card-body">
+          <p><strong>🎨 可写 — UI/UX 设计专家</strong></p>
+          <p>布局、层级、间距、动效、响应式、设计系统。temperature=0.7 以鼓励创造性。</p>
+          <ul>
+            <li class="dep-local">./orchestrator — AgentDefinition 类型</li>
+            <li class="dep-config">../config — WRITABLE_FILE_OPERATIONS_RULES</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- council.ts -->
+      <div class="file-card">
+        <div class="file-card-header">
+          <span class="file-icon factory">C</span>
+          council.ts
+          <span class="tag subagent">子 Agent</span>
+        </div>
+        <div class="file-card-body">
+          <p><strong>🏛️ 只读 — 多模型共识引擎</strong></p>
+          <p>并行运行多个 councillor，综合各模型观点，产出结构化会议报告。成本 3×+。</p>
+          <ul>
+            <li class="dep-local">./orchestrator — AgentDefinition + resolvePrompt</li>
+            <li class="dep-local">./permissions — createReadOnlyAgentPermission</li>
+            <li class="dep-config">../config — READONLY_FILE_OPERATIONS_RULES</li>
+            <li class="dep-util">../utils/session — shortModelLabel</li>
+          </ul>
+          <p style="margin-top:6px"><strong>额外导出:</strong> formatCouncillorPrompt、formatCouncillorResults</p>
+        </div>
+      </div>
+
+      <!-- councillor.ts -->
+      <div class="file-card">
+        <div class="file-card-header">
+          <span class="file-icon hidden">C</span>
+          councillor.ts
+          <span class="tag internal">内部</span>
+        </div>
+        <div class="file-card-body">
+          <p><strong>🗳️ 只读 — 委员（内部 Agent）</strong></p>
+          <p>被 CouncilManager 内部使用，通常隐藏不出现在 @ 自动补全中。每个 councillor 是 council 中的一个独立投票成员。</p>
+          <ul>
+            <li class="dep-local">./orchestrator — AgentDefinition + resolvePrompt</li>
+            <li class="dep-local">./permissions — createReadOnlyAgentPermission</li>
+            <li class="dep-config">../config — NO_SHELL_READONLY_FILE_OPERATIONS_RULES</li>
+          </ul>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 依赖关系总结 -->
+  <div class="section">
+    <h2 class="section-title">依赖流向总结 <span class="badge">Summary</span></h2>
+
+    <div class="arch-container" style="padding:24px">
+
+      <div style="width:100%;max-width:700px">
+        <div style="margin-bottom:24px">
+          <h3 style="font-size:0.95rem;margin-bottom:12px;color:var(--text-muted)">👇 内部依赖（agents/ 模块内）</h3>
+          <div style="display:flex;flex-direction:column;gap:4px;font-size:0.85rem;font-family:monospace;padding:12px;background:var(--gray-light);border-radius:6px;white-space:pre">
+orchestrator.ts  ←──────◎ 核心类型提供者（AgentDefinition 接口）
+  ▲             ▲         被 8 个文件导入
+  │             │
+  ├── explorer.ts       librarian.ts       oracle.ts
+  ├── observer.ts       fixer.ts           designer.ts
+  ├── council.ts  ── also uses resolvePrompt
+  └── councillor.ts ── also uses resolvePrompt
+
+council.ts ──→ permissions.ts（createReadOnlyAgentPermission）
+councillor.ts ──→ permissions.ts（createReadOnlyAgentPermission）
+
+index.ts ──→ 所有 9 个工厂 + orchestrator 类型</div>
+        </div>
+
+        <div>
+          <h3 style="font-size:0.95rem;margin-bottom:12px;color:var(--text-muted)">🔗 外部依赖（项目其他模块）</h3>
+          <div style="display:flex;flex-direction:column;gap:6px;font-size:0.85rem">
+            <div><span class="dep-chip config">../config</span> — 所有 Agent 都从 config 读取文件操作规则（READONLY / WRITABLE / NO_SHELL）</div>
+            <div><span class="dep-chip config">../config</span> — index.ts 从中导入别名、覆盖、模型常量、预设配置</div>
+            <div><span class="dep-chip config">../config/agent-mcps</span> — getAgentMcpList（MCP 白名单）</div>
+            <div><span class="dep-chip cli">../cli/skills</span> — getSkillPermissionsForAgent（技能权限）</div>
+            <div><span class="dep-chip util">../utils/session</span> — shortModelLabel（仅 council.ts 使用）</div>
+            <div><span class="dep-chip sdk">@opencode-ai/sdk/v2</span> — AgentConfig SDK 类型（orchestrator.ts + index.ts）</div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- cn 翻译文件说明 -->
+  <div class="section">
+    <h2 class="section-title">翻译文件说明 <span class="badge">i18n</span></h2>
+    <div style="background:var(--card-bg);border:1px solid var(--border);border-radius:10px;padding:16px;font-size:0.85rem;color:var(--text-muted)">
+      <p>目录中存在以 <code>-cn.ts</code> 和 <code>.zh-CN.ts</code> 后缀命名的翻译版本文件（如 <code>explorer-cn.ts</code>、<code>orchestrator.zh-CN.ts</code>），这些是源文件的中文翻译副本，<strong>不参与实际构建</strong>。</p>
+      <p style="margin-top:8px">翻译文件与对应的源文件具有完全相同的依赖关系，仅 prompt 文本内容被翻译为中文。</p>
+    </div>
+  </div>
+
+  <!-- 文件清单 -->
+  <div class="section">
+    <h2 class="section-title">完整文件清单 <span class="badge">34 files</span></h2>
+    <div style="background:var(--card-bg);border:1px solid var(--border);border-radius:10px;padding:16px;font-size:0.8rem;font-family:monospace;color:var(--text);line-height:1.8;column-count:3;column-gap:24px">
+      <div>📄 index.ts</div>
+      <div>📄 index-cn.ts</div>
+      <div>📄 index.test.ts</div>
+      <div>📄 index.test-cn.ts</div>
+      <div>📄 orchestrator.ts</div>
+      <div>📄 orchestrator.zh-CN.ts</div>
+      <div>📄 explorer.ts</div>
+      <div>📄 explorer-cn.ts</div>
+      <div>📄 librarian.ts</div>
+      <div>📄 librarian-cn.ts</div>
+      <div>📄 oracle.ts</div>
+      <div>📄 oracle-cn.ts</div>
+      <div>📄 designer.ts</div>
+      <div>📄 designer-cn.ts</div>
+      <div>📄 fixer.ts</div>
+      <div>📄 fixer-cn.ts</div>
+      <div>📄 observer.ts</div>
+      <div>📄 observer-cn.ts</div>
+      <div>📄 council.ts</div>
+      <div>📄 council-cn.ts</div>
+      <div>📄 councillor.ts</div>
+      <div>📄 councillor-cn.ts</div>
+      <div>📄 permissions.ts</div>
+      <div>📄 permissions-cn.ts</div>
+      <div>📄 custom.test.ts</div>
+      <div>📄 custom.test-cn.ts</div>
+      <div>📄 council.test.ts</div>
+      <div>📄 council.test-cn.ts</div>
+      <div>📄 councillor.test.ts</div>
+      <div>📄 councillor.test-cn.ts</div>
+      <div>📄 display-name.test.ts</div>
+      <div>📄 display-name.test-cn.ts</div>
+      <div>📄 codemap.md</div>
+      <div>📄 codemap-cn.md</div>
+    </div>
+    <div style="margin-top:8px;font-size:0.75rem;color:var(--text-muted)">
+      核心源文件 11 个 + 翻译文件 10 个 + 测试文件 10 个 + 文档 2 个 + codemap 1 个
+    </div>
+  </div>
+
+</div>
+
+<footer style="text-align:center;padding:24px;font-size:0.75rem;color:var(--text-muted);border-top:1px solid var(--border)">
+  Generated from oh-my-opencode-slim · src/agents/ 依赖关系文档
+</footer>
+
+</body>
+</html>
+<!-- fixer test: OK -->

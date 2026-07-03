@@ -41,7 +41,7 @@ export function createLibrarianAgent(
   return {
     name: 'librarian',
     description:
-      'External documentation and library research. Use for official docs lookup, GitHub examples, and understanding library internals.',
+      '外部文档和库研究。用于查阅官方文档、查找 GitHub 示例以及理解库的内部机制。',
     config: {
       model,
       temperature: 0.1,

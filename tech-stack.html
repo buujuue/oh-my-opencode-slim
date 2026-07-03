@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>oh-my-opencode-slim 二次开发指南</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #161b22;
+    --border: #30363d;
+    --text: #c9d1d9;
+    --dim: #8b949e;
+    --accent: #58a6ff;
+    --green: #3fb950;
+    --orange: #d2991d;
+    --red: #f85149;
+    --purple: #a371f7;
+    --pink: #db61a2;
+    --cyan: #39c5cf;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans SC', sans-serif;
+    line-height: 1.6;
+    padding: 2rem;
+    max-width: 1200px;
+    margin: 0 auto;
+  }
+  h1 {
+    font-size: 2.4rem;
+    text-align: center;
+    background: linear-gradient(135deg, var(--accent), var(--purple));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 0.5rem;
+  }
+  .subtitle {
+    text-align: center;
+    color: var(--dim);
+    margin-bottom: 3rem;
+    font-size: 1.05rem;
+  }
+  h2 {
+    font-size: 1.5rem;
+    margin: 2.5rem 0 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+  }
+  h2 .icon { font-size: 1.4rem; }
+  h3 {
+    font-size: 1.15rem;
+    margin: 1.5rem 0 0.8rem;
+    color: var(--accent);
+  }
+  .card-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: 1.2rem;
+    margin: 1rem 0;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.3rem;
+    transition: border-color 0.2s;
+  }
+  .card:hover { border-color: var(--accent); }
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    margin-bottom: 0.7rem;
+  }
+  .card-header .emoji { font-size: 1.4rem; }
+  .card-header .name {
+    font-weight: 700;
+    font-size: 1.05rem;
+    color: var(--text);
+  }
+  .card-header .tag {
+    font-size: 0.72rem;
+    padding: 2px 8px;
+    border-radius: 12px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .tag-core { background: #1a3a5c; color: var(--accent); }
+  .tag-hot { background: #3d1f1f; color: var(--red); }
+  .tag-ext { background: #1f3d1f; color: var(--green); }
+  .tag-infra { background: #3d2f1a; color: var(--orange); }
+  .tag-adv { background: #2a1a3d; color: var(--purple); }
+  .card-body { color: var(--dim); font-size: 0.9rem; }
+  .card-body p { margin-bottom: 0.4rem; }
+  .card-body strong { color: var(--text); }
+  .file-list {
+    list-style: none;
+    margin-top: 0.6rem;
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    font-size: 0.8rem;
+  }
+  .file-list li { padding: 3px 0; color: var(--dim); }
+  .file-list li::before { content: '📄 '; }
+  .file-list li.key::before { content: '⭐ '; }
+  .file-list li.key { color: var(--orange); }
+  .flow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1.5rem 0;
+    font-size: 0.85rem;
+  }
+  .flow-box {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.5rem 1rem;
+    font-weight: 600;
+  }
+  .flow-box.start { border-color: var(--green); color: var(--green); }
+  .flow-box.end { border-color: var(--purple); color: var(--purple); }
+  .arrow { color: var(--dim); font-size: 1.2rem; }
+  .priority-bar {
+    display: flex;
+    border-radius: 8px;
+    overflow: hidden;
+    height: 32px;
+    margin: 1rem 0;
+    font-size: 0.78rem;
+    font-weight: 700;
+  }
+  .priority-bar div {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+  }
+  .p1 { background: #f85149; width: 30%; }
+  .p2 { background: #d2991d; width: 28%; }
+  .p3 { background: #3fb950; width: 25%; }
+  .p4 { background: #30363d; width: 17%; color: var(--dim) !important; }
+  .tips {
+    background: linear-gradient(135deg, #1a2a1a, #1a1a2a);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1.3rem;
+    margin: 1.5rem 0;
+  }
+  .tips h3 { margin-top: 0; color: var(--green); }
+  .tips ol { padding-left: 1.4rem; }
+  .tips li { margin: 0.4rem 0; }
+  code {
+    background: #1c2333;
+    padding: 1px 6px;
+    border-radius: 4px;
+    font-family: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+    font-size: 0.85em;
+    color: var(--orange);
+  }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  footer {
+    text-align: center;
+    color: var(--dim);
+    margin-top: 3rem;
+    font-size: 0.8rem;
+  }
+  ol { padding-left: 1.2rem; font-size: 0.9rem; }
+  ol li { margin: 0.3rem 0; }
+  .agent-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+    font-size: 0.85rem;
+  }
+  .agent-table th {
+    text-align: left;
+    padding: 8px 12px;
+    background: var(--surface);
+    border-bottom: 2px solid var(--border);
+    color: var(--accent);
+    font-weight: 700;
+  }
+  .agent-table td {
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  .agent-table tr:hover td { background: #1a1f2b; }
+</style>
+</head>
+<body>
+
+<h1>🏛️ oh-my-opencode-slim</h1>
+<p class="subtitle">二次开发重点关注指南 · V2 架构 · 2026-07-02</p>
+
+<!-- 项目本质 -->
+<h2><span class="icon">📌</span> 项目本质</h2>
+<p>
+  这是一个 <strong>OpenCode 的多 Agent 编排插件</strong>（MIT 协议）。核心思想：
+  <em>"不让一个模型干所有活，而是把每个子任务路由给最合适的专业 Agent"</em>。
+  运行在 OpenCode 进程内，通过 <code>@opencode-ai/sdk</code> 和 <code>@opencode-ai/plugin</code> 的 hook / tool / agent API 扩展能力。
+  70+ 贡献者，npm 包名 <code>oh-my-opencode-slim</code>，仅支持 Bun 运行时。
+</p>
+
+<div class="flow">
+  <span class="flow-box start">用户输入</span>
+  <span class="arrow">→</span>
+  <span class="flow-box">Orchestrator 编排器</span>
+  <span class="arrow">→</span>
+  <span class="flow-box">后台子Agent 并行执行</span>
+  <span class="arrow">→</span>
+  <span class="flow-box">结果汇总 + 验证</span>
+  <span class="arrow">→</span>
+  <span class="flow-box end">返回用户</span>
+</div>
+
+<!-- 扩展点优先级 -->
+<h2><span class="icon">🧩</span> 架构全景 &amp; 可扩展点优先级</h2>
+
+<div class="priority-bar">
+  <div class="p1">🔥 核心扩展点</div>
+  <div class="p2">⭐ 高频扩展点</div>
+  <div class="p3">🔧 常用扩展点</div>
+  <div class="p4">📦 了解即可</div>
+</div>
+
+<div class="card-grid">
+
+  <!-- 1. Agent 系统 -->
+  <div class="card">
+    <div class="card-header">
+      <span class="emoji">🤖</span>
+      <span class="name">Agent 系统</span>
+      <span class="tag tag-core">核心 · 必读</span>
+    </div>
+    <div class="card-body">
+      <p><strong>整个插件的灵魂。</strong>8 个内置 Agent + 自定义 + ACP 外部 Agent，由 Orchestrator 统一调度。</p>
+      <ul class="file-list">
+        <li class="key">src/agents/index.ts — Agent 工厂 &amp; 注册中心（937行）</li>
+        <li class="key">src/agents/orchestrator.ts — 编排器 prompt &amp; 路由逻辑</li>
+        <li>src/agents/oracle.ts — 架构评审 &amp; 疑难调试</li>
+        <li>src/agents/explorer.ts — 代码库侦察</li>
+        <li>src/agents/librarian.ts — 外部知识检索</li>
+        <li>src/agents/designer.ts — UI/UX 实现</li>
+        <li>src/agents/fixer.ts — 限界代码实现</li>
+        <li>src/agents/council.ts — 多模型共识决策</li>
+        <li>src/agents/councillor.ts — 委员会投票成员（内部）</li>
+        <li>src/agents/observer.ts — 多模态视觉分析</li>
+      </ul>
+      <p style="margin-top:0.6rem"><strong>切入方式：</strong>仿照现有 Agent 写工厂函数 → <code>SUBAGENT_FACTORIES</code> 注册 → <code>constants.ts</code> 添加名称 → <code>orchestrator.ts</code> 添加路由描述。</p>
+    </div>
+  </div>
+
+  <!-- 2. Orchestrator Prompt -->
+  <div class="card">
+    <div class="card-header">
+      <span class="emoji">🧠</span>
+      <span class="name">Orchestrator 路由 Prompt</span>
+      <span class="tag tag-hot">最重要单文件</span>
+    </div>
+    <div class="card-body">
+      <p><strong>调整调度行为的关键位置。</strong>编排器的 system prompt 决定何时委派给哪个子 Agent、如何并行调度、如何验证结果。</p>
+      <ul class="file-list">
+        <li class="key">src/agents/orchestrator.ts — AGENT_DESCRIPTIONS 对象</li>
+        <li>每个 Agent 有详细的 "Delegate when / Don't delegate when" 规则</li>
+        <li>控制后台 Agent 的调度策略、并发数、任务生命周期</li>
+      </ul>
+      <p style="margin-top:0.6rem"><strong>切入方式：</strong>修改某个 Agent 的路由规则、调整委派优先级、添加新的分发场景。</p>
+    </div>
+  </div>
+
+  <!-- 3. Skills -->
+  <div class="card">
+    <div class="card-header">
+      <span class="emoji">🎯</span>
+      <span class="name">Skill 技能系统</span>
+      <span class="tag tag-ext">最易扩展</span>
+    </div>
+    <div class="card-body">
+      <p><strong>最推荐的二次开发入口。</strong>Skill 是包含 SKILL.md 的独立文件夹，markdown 定义即可，无需写代码。</p>
+      <ul class="file-list">
+        <li class="key">src/skills/*/SKILL.md — 技能定义（自动发现）</li>
+        <li>src/skills/codemap/ — 代码地图生成 + 可执行脚本</li>
+        <li>src/skills/clonedeps/ — 克隆依赖源码</li>
+        <li>src/skills/deepwork/ — 大型重构工作流</li>
+        <li>src/skills/reflect/ — 工作流学习与建议</li>
+        <li>src/skills/simplify/ — 代码简化</li>
+        <li>src/skills/worktrees/ — Git worktree 隔离</li>
+        <li>src/skills/oh-my-opencode-slim/ — 插件自配置</li>
+        <li>src/skills/loop-engineering/ — Loop 工程化</li>
+        <li>src/skills/release-smoke-test/ — 发布冒烟测试</li>
+        <li>src/cli/skills.ts — 技能权限解析</li>
+      </ul>
+      <p style="margin-top:0.6rem"><strong>切入方式：</strong>创建新文件夹 → 写 SKILL.md → 放到 <code>src/skills/</code>，自动被发现。</p>
+    </div>
+  </div>
+
+  <!-- 4. Hooks -->
+  <div class="card">
+    <div class="card-header">
+      <span class="emoji">🪝</span>
+      <span class="name">Hook 钩子系统</span>
+      <span class="tag tag-hot">高频扩展</span>
+    </div>
+    <div class="card-body">
+      <p><strong>OpenCode 生命周期的拦截点。</strong>每个 hook 独立封装、职责单一。</p>
+      <ul class="file-list">
+        <li class="key">src/hooks/index.ts — Hook 导出清单</li>
+        <li class="key">src/hooks/apply-patch/ — 补丁应用（最复杂 hook，10个文件）</li>
+        <li>src/hooks/chat-headers.ts — 聊天上下文注入</li>
+        <li>src/hooks/deepwork/ — Deepwork 命令</li>
+        <li>src/hooks/delegate-task-retry/ — 任务限速重试</li>
+        <li>src/hooks/task-session-manager/ — 后台任务生命周期</li>
+        <li>src/hooks/phase-reminder.ts — 工作阶段提醒</li>
+        <li>src/hooks/auto-update-checker/ — 自动更新 + Skill 同步</li>
+        <li>src/hooks/foreground-fallback/ — 模型降级回退</li>
+        <li>src/hooks/loop-command.ts — /loop 命令</li>
+        <li>src/hooks/reflect.ts — /reflect 命令</li>
+        <li>src/hooks/json-error-recovery/ — JSON 解析容错</li>
+        <li>src/hooks/filter-available-skills.ts — 技能过滤</li>
+        <li>src/hooks/post-file-tool-nudge.ts — 文件操作提醒</li>
+        <li>src/hooks/image-hook.ts — 图片附件处理</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 5. Config -->
+  <div class="card">
+    <div class="card-header">
+      <span class="emoji">⚙️</span>
+      <span class="name">Config 配置系统</span>
+      <span class="tag tag-infra">基础设施</span>
+    </div>
+    <div class="card-body">
+      <p><strong>插件配置的加载、校验、合并。</strong>支持 JSONC、preset 切换、项目本地覆盖。</p>
+      <ul class="file-list">
+        <li class="key">src/config/constants.ts — 全局常量 &amp; 默认值</li>
+        <li class="key">src/config/schema.ts — Zod 配置校验</li>
+        <li>src/config/loader.ts — 配置文件加载</li>
+        <li>src/config/index.ts — 配置模块入口</li>
+        <li>src/config/agent-mcps.ts — Agent→MCP 权限映射</li>
+        <li>src/config/runtime-preset.ts — 运行时 preset 切换</li>
+        <li>src/config/project-local-customization.ts — 项目级覆盖</li>
+        <li>src/config/council-schema.ts — Council 配置</li>
+        <li>src/config/model-resolution.ts — 模型优先级解析</li>
+      </ul>
+      <p style="margin-top:0.6rem"><strong>切入方式：</strong>新增配置项 → 改 <code>schema.ts</code> → 在对应模块消费配置。</p>
+    </div>
+  </div>
+
+  <!-- 6. Tools -->
+  <div class="card">
+    <div class="card-header">
+      <span class="emoji">🔨</span>
+      <span class="name">Tool 自定义工具</span>
+      <span class="tag tag-ext">常用扩展</span>
+    </div>
+    <div class="card-body">
+      <p><strong>向 Agent 暴露的自定义工具。</strong>通过 OpenCode SDK 的 tool API 注册。</p>
+      <ul class="file-list">
+        <li class="key">src/tools/index.ts — Tool 导出清单</li>
+        <li>src/tools/council.ts — 多模型投票工具</li>
+        <li>src/tools/cancel-task.ts — 取消后台任务</li>
+        <li>src/tools/preset-manager.ts — Preset 管理</li>
+        <li>src/tools/smartfetch/ — 智能网页抓取（含缓存）</li>
+        <li>src/tools/ast-grep/ — AST 级代码搜索替换</li>
+        <li>src/tools/acp-run.ts — ACP 外部 Agent 桥接</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 7. MCP -->
+  <div class="card">
+    <div class="card-header">
+      <span class="emoji">🔌</span>
+      <span class="name">MCP 内置服务</span>
+      <span class="tag tag-infra">基础设施</span>
+    </div>
+    <div class="card-body">
+      <p><strong>内置 MCP Server，为 Agent 提供外部能力。</strong></p>
+      <ul class="file-list">
+        <li class="key">src/mcp/index.ts — MCP 注册入口</li>
+        <li>src/mcp/websearch.ts — 网络搜索</li>
+        <li>src/mcp/context7.ts — 文档上下文检索</li>
+        <li>src/mcp/grep-app.ts — GitHub 代码搜索</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 8. CLI -->
+  <div class="card">
+    <div class="card-header">
+      <span class="emoji">💻</span>
+      <span class="name">CLI 命令行工具</span>
+      <span class="tag tag-infra">了解即可</span>
+    </div>
+    <div class="card-body">
+      <p><strong>独立 CLI，用于安装/配置/诊断。</strong>入口 <code>bin: oh-my-opencode-slim</code>。</p>
+      <ul class="file-list">
+        <li>src/cli/index.ts — CLI 入口</li>
+        <li>src/cli/install.ts — 安装流程</li>
+        <li>src/cli/config-manager.ts — 配置管理</li>
+        <li>src/cli/doctor.ts — 诊断工具</li>
+        <li>src/cli/companion.ts — 桌面伴侣窗口</li>
+        <li>src/cli/background-subagents.ts — 后台 Agent 管理</li>
+        <li>src/cli/paths.ts — 路径解析</li>
+        <li>src/cli/providers.ts — 提供商解析</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 9. Companion + Multiplexer -->
+  <div class="card">
+    <div class="card-header">
+      <span class="emoji">🖥️</span>
+      <span class="name">Companion &amp; Multiplexer</span>
+      <span class="tag tag-adv">高级特性</span>
+    </div>
+    <div class="card-body">
+      <p><strong>桌面伴侣窗口 + 终端多路复用集成。</strong></p>
+      <ul class="file-list">
+        <li>src/companion/manager.ts — 伴侣窗口管理</li>
+        <li>src/companion/updater.ts — 伴侣版本自动更新</li>
+        <li>src/multiplexer/ — Tmux / Zellij / Herdr 集成</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- 10. Council -->
+  <div class="card">
+    <div class="card-header">
+      <span class="emoji">🏛️</span>
+      <span class="name">Council 多模型委员会</span>
+      <span class="tag tag-adv">高级特性</span>
+    </div>
+    <div class="card-body">
+      <p><strong>并行调用多个模型，综合裁决。</strong>成本最高的路径，默认谨慎触发。</p>
+      <ul class="file-list">
+        <li>src/council/index.ts</li>
+        <li>src/council/council-manager.ts</li>
+        <li>src/agents/council.ts</li>
+        <li>src/agents/councillor.ts</li>
+      </ul>
+    </div>
+  </div>
+
+</div>
+
+<!-- 内置 Agent 一览 -->
+<h2><span class="icon">👥</span> 内置 Agent 一览</h2>
+<table class="agent-table">
+  <tr>
+    <th>Agent</th>
+    <th>角色</th>
+    <th>权限</th>
+    <th>推荐模型类型</th>
+    <th>模式</th>
+  </tr>
+  <tr>
+    <td><strong>orchestrator</strong></td>
+    <td>主编排器：计划、委派、汇总、验证</td>
+    <td>全部 + cancel_task</td>
+    <td>最强推理模型</td>
+    <td>primary</td>
+  </tr>
+  <tr>
+    <td><strong>explorer</strong></td>
+    <td>代码库侦察：快速搜索文件/符号/模式</td>
+    <td>read_only</td>
+    <td>快速低成本模型</td>
+    <td>subagent</td>
+  </tr>
+  <tr>
+    <td><strong>librarian</strong></td>
+    <td>外部知识检索：文档、API、最佳实践</td>
+    <td>webfetch + MCP</td>
+    <td>快速低成本模型</td>
+    <td>subagent</td>
+  </tr>
+  <tr>
+    <td><strong>oracle</strong></td>
+    <td>战略顾问：架构决策、疑难调试、代码审查</td>
+    <td>read_only</td>
+    <td>最强推理模型 (xhigh)</td>
+    <td>subagent</td>
+  </tr>
+  <tr>
+    <td><strong>designer</strong></td>
+    <td>UI/UX 设计师：界面实现、交互、视觉</td>
+    <td>read + write</td>
+    <td>擅长前端/视觉的模型</td>
+    <td>subagent</td>
+  </tr>
+  <tr>
+    <td><strong>fixer</strong></td>
+    <td>限界实现者：明确任务的代码执行</td>
+    <td>read + write</td>
+    <td>可靠编码模型</td>
+    <td>subagent</td>
+  </tr>
+  <tr>
+    <td><strong>observer</strong></td>
+    <td>视觉观察者：图片/截图/PDF 分析（可选）</td>
+    <td>read_only</td>
+    <td>多模态视觉模型</td>
+    <td>subagent</td>
+  </tr>
+  <tr>
+    <td><strong>council</strong></td>
+    <td>多模型委员会：并行多模型 + 综合裁决</td>
+    <td>council_session</td>
+    <td>强综合能力模型</td>
+    <td>all</td>
+  </tr>
+  <tr>
+    <td><strong>councillor</strong></td>
+    <td>委员会投票成员（内部，不可见）</td>
+    <td>受限制</td>
+    <td>多样化模型</td>
+    <td>subagent (hidden)</td>
+  </tr>
+</table>
+
+<!-- 数据流 -->
+<h2><span class="icon">🔄</span> 核心数据流</h2>
+
+<div class="card-grid">
+  <div class="card">
+    <div class="card-header"><span class="emoji">🚀</span><span class="name">启动流程</span></div>
+    <div class="card-body">
+      <p><code>src/index.ts</code> 作为插件入口</p>
+      <p>→ <code>loadPluginConfig()</code> 加载 <code>~/.config/opencode/oh-my-opencode-slim.json</code></p>
+      <p>→ <code>createAgents()</code> 构建所有 Agent 定义（内置 + 自定义 + ACP）</p>
+      <p>→ <code>getAgentConfigs()</code> 转为 OpenCode SDK 兼容格式</p>
+      <p>→ 注册 hooks、tools、MCPs、Companion、Multiplexer</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="emoji">⚡</span><span class="name">运行时流程</span></div>
+    <div class="card-body">
+      <p>用户消息 → Orchestrator 分析意图</p>
+      <p>→ 根据 <code>AGENT_DESCRIPTIONS</code> 路由规则选择子 Agent</p>
+      <p>→ 通过 <code>task</code> 工具派发后台子 Agent 并行执行</p>
+      <p>→ <code>task-session-manager</code> hook 追踪状态</p>
+      <p>→ 结果返回 Orchestrator 汇总、验证、回答</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="emoji">🔁</span><span class="name">每轮对话 Hook 链</span></div>
+    <div class="card-body">
+      <p><code>chat-headers</code> → 注入上下文（preset、model 信息）</p>
+      <p><code>phase-reminder</code> → 注入工作流提醒</p>
+      <p><code>auto-update-checker</code> → 检查插件更新</p>
+      <p><code>delegate-task-retry</code> → 处理限速自动重试</p>
+      <p><code>foreground-fallback</code> → 模型不可用时降级</p>
+    </div>
+  </div>
+</div>
+
+<!-- 扩展场景 -->
+<h2><span class="icon">🛠️</span> 常见二次开发场景 &amp; 操作步骤</h2>
+
+<div class="card-grid">
+
+  <div class="card">
+    <div class="card-header"><span class="emoji">➕</span><span class="name">场景 1：新增专业 Agent</span></div>
+    <div class="card-body">
+      <ol>
+        <li>在 <code>src/agents/</code> 创建 <code>my-agent.ts</code>，仿照 <code>explorer.ts</code> 写工厂函数</li>
+        <li>在 <code>src/agents/index.ts</code> 的 <code>SUBAGENT_FACTORIES</code> 注册</li>
+        <li>在 <code>src/config/constants.ts</code> 的 <code>SUBAGENT_NAMES</code> 添加名称</li>
+        <li>在 <code>src/agents/orchestrator.ts</code> 的 <code>AGENT_DESCRIPTIONS</code> 添加路由描述</li>
+        <li>（可选）在 <code>src/config/schema.ts</code> 添加配置校验</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="emoji">🎯</span><span class="name">场景 2：创建新 Skill</span></div>
+    <div class="card-body">
+      <ol>
+        <li>在 <code>src/skills/my-skill/</code> 创建 <code>SKILL.md</code></li>
+        <li>按现有 Skill 格式编写指令（最简方案，无需 TypeScript 代码）</li>
+        <li>如需权限控制，改 <code>src/cli/skills.ts</code></li>
+        <li>如需 Hook 集成，在 <code>src/hooks/</code> 创建对应 hook 并注册</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="emoji">🔧</span><span class="name">场景 3：添加自定义 Tool</span></div>
+    <div class="card-body">
+      <ol>
+        <li>在 <code>src/tools/</code> 创建 tool 模块</li>
+        <li>使用 <code>@opencode-ai/plugin</code> 的 <code>ToolDefinition</code> 接口</li>
+        <li>在 <code>src/tools/index.ts</code> 导出</li>
+        <li>在 <code>src/index.ts</code> 的 plugin setup 中注册</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="emoji">🪝</span><span class="name">场景 4：添加生命周期 Hook</span></div>
+    <div class="card-body">
+      <ol>
+        <li>在 <code>src/hooks/</code> 创建 hook 模块</li>
+        <li>在 <code>src/hooks/index.ts</code> 导出</li>
+        <li>在 <code>src/index.ts</code> 注册到 plugin</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="emoji">⚙️</span><span class="name">场景 5：扩展配置项</span></div>
+    <div class="card-body">
+      <ol>
+        <li>在 <code>src/config/schema.ts</code> 添加 Zod schema 字段</li>
+        <li>在 <code>src/config/constants.ts</code> 添加默认值</li>
+        <li>在对应模块中消费新配置</li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="emoji">🔌</span><span class="name">场景 6：接入新 MCP 服务</span></div>
+    <div class="card-body">
+      <ol>
+        <li>在 <code>src/mcp/</code> 创建 MCP server 实现</li>
+        <li>在 <code>src/mcp/index.ts</code> 的 <code>createBuiltinMcps()</code> 中注册</li>
+      </ol>
+    </div>
+  </div>
+
+</div>
+
+<!-- 技术栈 -->
+<h2><span class="icon">📦</span> 核心依赖 &amp; 技术选型</h2>
+<div class="card-grid">
+
+  <div class="card">
+    <div class="card-header"><span class="emoji">🏗️</span><span class="name">运行时 &amp; 构建</span></div>
+    <div class="card-body">
+      <p><strong>Bun</strong> — 唯一运行时，构建/测试/脚本全用 Bun</p>
+      <p><strong>TypeScript 5.9</strong> — 全量类型覆盖</p>
+      <p><strong>Biome 2.4</strong> — 代码格式 &amp; lint</p>
+      <p><strong>Zod 4.3</strong> — 配置校验 / 结构化输出</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="emoji">🔗</span><span class="name">平台 SDK</span></div>
+    <div class="card-body">
+      <p><strong>@opencode-ai/sdk v2</strong> — Agent/Config 类型定义</p>
+      <p><strong>@opencode-ai/plugin</strong> — Plugin/Tool/Hook 接口</p>
+      <p><strong>@modelcontextprotocol/sdk</strong> — MCP Server 实现</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header"><span class="emoji">🧰</span><span class="name">关键工具库</span></div>
+    <div class="card-body">
+      <p><strong>@ast-grep/cli</strong> — AST 级代码搜索替换</p>
+      <p><strong>@mozilla/readability</strong> — 网页正文提取</p>
+      <p><strong>turndown</strong> — HTML→Markdown</p>
+      <p><strong>jsdom</strong> — 服务端 DOM</p>
+      <p><strong>lru-cache</strong> — 内存缓存</p>
+    </div>
+  </div>
+
+</div>
+
+<!-- 全局入口文件 -->
+<h2><span class="icon">📋</span> 全局入口 <code>src/index.ts</code> 注册清单</h2>
+<p style="margin:0.5rem 0; color: var(--dim);">这是插件的总装配文件，所有模块在此汇聚注册到 OpenCode：</p>
+<div class="card-grid">
+  <div class="card">
+    <div class="card-header"><span class="emoji">📦</span><span class="name">注册内容</span></div>
+    <div class="card-body">
+      <ol>
+        <li><strong>Agents</strong> — getAgentConfigs() → 注册为 SDK Agent</li>
+        <li><strong>Hooks</strong> — 15 个 hook（chat.message, chat.headers, command.* 等）</li>
+        <li><strong>Tools</strong> — webfetch, cancel_task, council_session, acp_run, preset, ast_grep_* </li>
+        <li><strong>MCPs</strong> — websearch, context7, gh_grep</li>
+        <li><strong>Companion</strong> — 桌面伴侣窗口（可选）</li>
+        <li><strong>Multiplexer</strong> — Tmux/Zellij/Herdr 会话管理</li>
+        <li><strong>Interview Manager</strong> — 需求访谈流程</li>
+        <li><strong>TUI State</strong> — Agent 模型信息记录</li>
+      </ol>
+    </div>
+  </div>
+</div>
+
+<!-- 建议 -->
+<div class="tips">
+  <h3>💡 老大，给你的二次开发路线建议</h3>
+  <ol>
+    <li><strong>第一步：通读 <code>src/agents/orchestrator.ts</code></strong> — 这是调度大脑，理解它就理解了项目一半的逻辑。</li>
+    <li><strong>第二步：看 <code>src/agents/index.ts</code></strong> — Agent 如何被创建、配置、分类、注册的完整流程。</li>
+    <li><strong>第三步：看 <code>src/index.ts</code></strong> — 所有模块如何组装成完整插件。</li>
+    <li><strong>从 Skill 切入最安全</strong> — 新增 Skill 只需一个 SKILL.md 文件，不碰核心代码，学习成本最低。</li>
+    <li><strong>新增 Agent 要同步改 4 个文件</strong> — 工厂函数 → 注册表 → constants → 路由 prompt，漏一个就调度不了。</li>
+    <li><strong>每个模块都有 <code>.test.ts</code></strong> — 看测试是理解模块行为的最快方式。</li>
+    <li><strong>Hook 是横向关注点</strong> — 每个 hook 独立注册/工作，通过 <code>src/hooks/index.ts</code> 可快速了解所有拦截点。</li>
+    <li><strong>Config → Schema → 消费者</strong> — 加配置项的固定三步，不要跳过 schema 校验。</li>
+    <li><strong>注意约束</strong> — orchestrator 和 councillor 在 <code>PROTECTED_AGENTS</code> 中，不能被禁用。</li>
+  </ol>
+</div>
+
+<footer>
+  oh-my-opencode-slim V2 · 70+ 贡献者 · MIT License · Generated for 老大 · 2026-07-02
+</footer>
+
+</body>
+</html>

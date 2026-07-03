@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>src/index.ts — 插件主入口详解</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --fg: #c9d1d9;
+    --border: #30363d;
+    --accent: #58a6ff;
+    --accent2: #f0883e;
+    --green: #3fb950;
+    --yellow: #d2991d;
+    --red: #f85149;
+    --purple: #a371f7;
+    --code-bg: #161b22;
+    --section-bg: #0d1117;
+    --header-bg: #161b22;
+    --line-hl: #1c2128;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--fg);
+    line-height: 1.7;
+    font-size: 15px;
+  }
+
+  /* ── 顶部标题栏 ── */
+  .hero {
+    background: linear-gradient(135deg, #0d1117 0%, #161b22 50%, #1a1a2e 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 48px 24px 36px;
+    text-align: center;
+  }
+  .hero h1 {
+    font-size: 2.2em;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 8px;
+    letter-spacing: -0.5px;
+  }
+  .hero .subtitle {
+    font-size: 1.05em;
+    color: #8b949e;
+    max-width: 720px;
+    margin: 0 auto;
+  }
+  .hero .badges {
+    margin-top: 16px;
+    display: flex;
+    gap: 10px;
+    justify-content: center;
+    flex-wrap: wrap;
+  }
+  .badge {
+    display: inline-block;
+    padding: 3px 12px;
+    border-radius: 20px;
+    font-size: 0.82em;
+    font-weight: 600;
+    border: 1px solid var(--border);
+  }
+  .badge.ts { color: var(--accent); border-color: #1f6feb44; background: #1f6feb15; }
+  .badge.plugin { color: var(--green); border-color: #3fb95044; background: #3fb95015; }
+  .badge.ai { color: var(--purple); border-color: #a371f744; background: #a371f715; }
+  .badge.sdk { color: var(--accent2); border-color: #f0883e44; background: #f0883e15; }
+
+  /* ── 主容器 ── */
+  .container {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 32px 24px 80px;
+  }
+
+  /* ── 大纲 ── */
+  .outline {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px 24px;
+    margin-bottom: 40px;
+  }
+  .outline h2 {
+    font-size: 1.1em;
+    margin-bottom: 12px;
+    color: var(--accent);
+  }
+  .outline ol {
+    list-style: none;
+    counter-reset: outline;
+  }
+  .outline li {
+    counter-increment: outline;
+    padding: 4px 0;
+  }
+  .outline li::before {
+    content: counter(outline) ". ";
+    color: #484f58;
+    font-weight: 600;
+  }
+  .outline a {
+    color: var(--accent);
+    text-decoration: none;
+  }
+  .outline a:hover { text-decoration: underline; }
+
+  /* ── 章节 ── */
+  section {
+    margin-bottom: 40px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+  section h2 {
+    font-size: 1.15em;
+    font-weight: 600;
+    padding: 14px 20px;
+    background: var(--header-bg);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  section h2 .num {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px; height: 28px;
+    border-radius: 6px;
+    font-size: 0.85em;
+    font-weight: 700;
+    background: #1f6feb22;
+    color: var(--accent);
+    flex-shrink: 0;
+  }
+  section .body {
+    padding: 20px 24px;
+  }
+  .body p { margin-bottom: 12px; }
+  .body p:last-child { margin-bottom: 0; }
+
+  /* ── 代码块 ── */
+  code.inline {
+    background: var(--code-bg);
+    padding: 2px 7px;
+    border-radius: 4px;
+    font-size: 0.9em;
+    font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', Consolas, monospace;
+    color: var(--accent2);
+  }
+  pre {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px 20px;
+    overflow-x: auto;
+    margin: 14px 0;
+    font-size: 0.85em;
+    line-height: 1.55;
+  }
+  pre code {
+    font-family: 'Cascadia Code', 'Fira Code', 'JetBrains Mono', Consolas, monospace;
+    color: #c9d1d9;
+  }
+  .kw { color: #ff7b72; }
+  .fn { color: #d2a8ff; }
+  .str { color: #a5d6ff; }
+  .cm { color: #8b949e; font-style: italic; }
+  .ty { color: #ffa657; }
+  .num { color: #79c0ff; }
+
+  /* ── 信息卡片 ── */
+  .info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 14px;
+    margin: 16px 0;
+  }
+  .card {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 16px;
+  }
+  .card .card-title {
+    font-weight: 600;
+    font-size: 0.92em;
+    color: var(--accent);
+    margin-bottom: 6px;
+  }
+  .card .card-desc {
+    font-size: 0.88em;
+    color: #8b949e;
+    margin-bottom: 8px;
+  }
+  .card .card-file {
+    font-family: monospace;
+    font-size: 0.8em;
+    color: var(--accent2);
+    word-break: break-all;
+  }
+
+  /* ── 流程图（CSS only） ── */
+  .flow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0;
+    margin: 16px 0;
+    font-size: 0.85em;
+    justify-content: center;
+  }
+  .flow .node {
+    padding: 8px 16px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--code-bg);
+    text-align: center;
+    white-space: nowrap;
+  }
+  .flow .arrow {
+    padding: 0 8px;
+    color: #484f58;
+    font-weight: 700;
+    font-size: 1.2em;
+  }
+  .flow .node.start { border-color: var(--green); color: var(--green); }
+  .flow .node.process { border-color: var(--accent); color: var(--accent); }
+  .flow .node.decision { border-color: var(--yellow); color: var(--yellow); }
+  .flow .node.end { border-color: var(--red); color: var(--red); }
+  .flow .node.hook { border-color: var(--purple); color: var(--purple); }
+
+  /* ── 钩子表格 ── */
+  table.hooks {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 0.88em;
+  }
+  table.hooks th, table.hooks td {
+    text-align: left;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  table.hooks th {
+    background: var(--header-bg);
+    font-weight: 600;
+    color: var(--accent);
+    position: sticky;
+    top: 0;
+  }
+  table.hooks td:first-child {
+    font-family: monospace;
+    color: var(--purple);
+    white-space: nowrap;
+  }
+  table.hooks td:nth-child(2) { color: #8b949e; font-size: 0.92em; }
+
+  /* ── 颜色标记 ── */
+  .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 4px;
+    font-size: 0.78em;
+    font-weight: 600;
+    margin-right: 4px;
+  }
+  .tag.import { background: #1f6feb20; color: var(--accent); }
+  .tag.hook { background: #a371f720; color: var(--purple); }
+  .tag.tool { background: #f0883e20; color: var(--accent2); }
+  .tag.agent { background: #3fb95020; color: var(--green); }
+  .tag.mcp { background: #d2991d20; color: var(--yellow); }
+  .tag.config { background: #f8514920; color: var(--red); }
+
+  /* ── 脚注 ── */
+  .footnote {
+    font-size: 0.82em;
+    color: #484f58;
+    border-left: 2px solid var(--border);
+    padding-left: 14px;
+    margin: 16px 0;
+  }
+
+  /* ── 对比块 ── */
+  .pair {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    margin: 16px 0;
+  }
+  @media (max-width: 600px) { .pair { grid-template-columns: 1fr; } }
+  .pair>div {
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 14px;
+  }
+  .pair>div h4 { font-size: 0.9em; margin-bottom: 6px; }
+
+  /* ── 响应式 ── */
+  @media (max-width: 768px) {
+    .hero h1 { font-size: 1.5em; }
+    .container { padding: 20px 16px 60px; }
+    table.hooks { font-size: 0.78em; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- 英雄区 -->
+<!-- ════════════════════════════════════════════════════ -->
+<div class="hero">
+  <h1>📦 src/index.ts</h1>
+  <p class="subtitle">
+    <strong>oh-my-opencode-slim</strong> 插件的主入口文件 ——
+    将 Agent、工具、MCP、自定义钩子、多路复用器、companion 等子系统组装成一个完整的
+    OpenCode 插件，导出给 SDK 消费。
+  </p>
+  <div class="badges">
+    <span class="badge ts">TypeScript</span>
+    <span class="badge plugin">OpenCode Plugin</span>
+    <span class="badge ai">AI Agent 框架</span>
+    <span class="badge sdk">@opencode-ai/plugin SDK</span>
+  </div>
+</div>
+
+<div class="container">
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- 大纲 -->
+<!-- ════════════════════════════════════════════════════ -->
+<div class="outline">
+  <h2>📑 文件结构导航</h2>
+  <ol>
+    <li><a href="#s1">导入区（行 1–88）— 各子系统的模块导入</a></li>
+    <li><a href="#s2">辅助函数与常量（行 89–141）— appLog、健康检查、jsdom 探测</a></li>
+    <li><a href="#s3">插件主函数（行 224）— 整体结构与变量声明</a></li>
+    <li><a href="#s4">try 块：初始化阶段（行 281–491）— 6 步启动流程</a></li>
+    <li><a href="#s5">健康检查 & 异步任务（行 493–557）— 告警、jsdom、companion 更新</a></li>
+    <li><a href="#s6">resolveTuiVariantForModel（行 559–600）— TUI 模型变体反查</a></li>
+    <li><a href="#s7">return 导出的钩子对象（行 605–1342）— 14 个注册钩子</a></li>
+    <li><a href="#s8">类型导出（行 1347–1361）— 公开给外部的类型</a></li>
+  </ol>
+</div>
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- S1: 导入区 -->
+<!-- ════════════════════════════════════════════════════ -->
+<section id="s1">
+  <h2><span class="num">1</span> 导入区（第 1–88 行）</h2>
+  <div class="body">
+
+    <p>文件顶部按<strong>功能域</strong>分组导入了所有依赖。每个导入块都有中文注释说明其用途：</p>
+
+    <div class="info-grid">
+
+      <div class="card">
+        <div class="card-title"><span class="tag plugin">SDK</span> 插件类型定义</div>
+        <div class="card-desc">从 <code class="inline">@opencode-ai/plugin</code> 导入 <code class="inline">Plugin</code> 和 <code class="inline">ToolDefinition</code>，这是插件函数签名和工具注册的类型基础。</div>
+        <div class="card-file">@opencode-ai/plugin</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="tag agent">agents/</span> Agent 系统</div>
+        <div class="card-desc">Agent 工厂函数（创建定义、配置、禁用列表）+ orchestrator 的 prompt 构建。</div>
+        <div class="card-file">./agents<br>./agents/orchestrator</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="tag import">companion/</span> Companion 进程</div>
+        <div class="card-desc">管理 companion 进程（独立运行的辅助进程）和版本自动更新。</div>
+        <div class="card-file">./companion/manager<br>./companion/updater</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="tag config">config/</span> 配置系统</div>
+        <div class="card-desc">加载与合并插件配置。包含 Agent 覆盖类型、深度合并工具、多路复用器配置、MCP 列表解析（通配符 <code class="inline">*</code> 和排除符 <code class="inline">!</code>）、Agent 别名映射、运行时 preset 切换。</div>
+        <div class="card-file">./config<br>./config/agent-mcps<br>./config/constants<br>./config/runtime-preset</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="tag import">council/</span> 审议管理器</div>
+        <div class="card-desc">CouncilManager — 多 Agent 并行审议与投票机制。</div>
+        <div class="card-file">./council</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="tag hook">hooks/</span> 生命周期钩子</div>
+        <div class="card-desc">10+ 个钩子工厂函数，涵盖：apply_patch 兼容、自动更新、chat headers、deepwork/reflect/loop 命令、委派重试、技能过滤、JSON 恢复、阶段提醒、文件工具提示、task 会话管理等。</div>
+        <div class="card-file">./hooks<br>./hooks/image-hook<br>./hooks/types</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="tag import">interview/</span> 交互式提问</div>
+        <div class="card-desc">创建 Interview 管理器，支持 /interview 命令的交互式问答流程。</div>
+        <div class="card-file">./interview</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="tag mcp">mcp/</span> 内置 MCP 服务器</div>
+        <div class="card-desc">创建内置 MCP（Model Context Protocol）服务器定义。</div>
+        <div class="card-file">./mcp</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="tag import">multiplexer/</span> 多路复用器</div>
+        <div class="card-desc">tmux/zellij 集成：获取实例、会话管理、后台可用性检测。</div>
+        <div class="card-file">./multiplexer</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="tag tool">tools/</span> 内置工具</div>
+        <div class="card-desc">ast-grep 搜索/替换、ACP 运行、取消任务、Council、Preset 管理、网页抓取。</div>
+        <div class="card-file">./tools</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="tag import">tui-state/</span> TUI 状态记录</div>
+        <div class="card-desc">记录单个/全部 Agent 当前使用的模型与变体，供侧边栏/状态栏展示。</div>
+        <div class="card-file">./tui-state</div>
+      </div>
+
+      <div class="card">
+        <div class="card-title"><span class="tag import">utils/</span> 通用工具</div>
+        <div class="card-desc">后台任务看板、@显示名重写、Agent 名解析、环境变量检测、日志、子 Agent 深度追踪、系统消息合并。</div>
+        <div class="card-file">./utils/*</div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- S2: 辅助函数与常量 -->
+<!-- ════════════════════════════════════════════════════ -->
+<section id="s2">
+  <h2><span class="num">2</span> 辅助函数与常量（第 89–141 行）</h2>
+  <div class="body">
+
+    <h3 style="color:var(--accent);margin-bottom:10px;">📌 <code class="inline">appLog()</code> — 尽力而为的应用日志</h3>
+    <p>
+      这个函数把日志写入 OpenCode 的 app 日志通道。它故意用 <code class="inline">try/catch</code> 包裹，
+      因为 <strong>OpenCode v1.4.8–v1.4.9 在初始化阶段调用 <code class="inline">client.app.log()</code> 会触发中间件循环导致死锁</strong>。
+      如果 app.log 不可用，它会降级写到 <code class="inline">stderr</code>，保证日志不会丢失。
+    </p>
+    <pre><code><span class="kw">async function</span> <span class="fn">appLog</span>(ctx, level, message) {
+  <span class="kw">try</span> {
+    <span class="kw">await</span> ctx.client.app.log({ body: { service, level, message } });
+  } <span class="kw">catch</span> {
+    <span class="cm">// 降级：写到 stderr</span>
+    console.error(...);
+  }
+}</code></pre>
+
+    <h3 style="color:var(--accent);margin-bottom:10px;margin-top:20px;">📌 <code class="inline">HEALTH_CHECK</code> — 健康检查阈值</h3>
+    <p>定义插件加载成功时至少应注册的数量下限。低于阈值会触发告警：</p>
+    <div class="info-grid">
+      <div class="card">
+        <div class="card-title">minAgents = 5</div>
+        <div class="card-desc">最少注册 5 个 Agent（如 orchestrator、explorer、observer 等）。</div>
+      </div>
+      <div class="card">
+        <div class="card-title">minTools = 4</div>
+        <div class="card-desc">最少 4 个工具：cancel_task、webfetch、ast_grep_search、ast_grep_replace。</div>
+      </div>
+      <div class="card">
+        <div class="card-title">minMcps = 1</div>
+        <div class="card-desc">最少 1 个内置 MCP 服务器（用户显式禁用全部 MCP 时降为 0）。</div>
+      </div>
+    </div>
+
+    <h3 style="color:var(--accent);margin-bottom:10px;margin-top:20px;">📌 <code class="inline">probeJSDOM()</code> — jsdom 预探测</h3>
+    <p>
+      启动时尝试 <code class="inline">import('jsdom')</code> 并实例化一个最小 DOM。
+      如果失败，返回错误字符串但不抛异常——<strong>webfetch 工具不可用时，其余插件功能仍然正常工作</strong>。
+      这个调用是<strong>异步非阻塞</strong>的（行 528 不 await），不会拖慢初始化。
+    </p>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- S3: 插件主函数 -->
+<!-- ════════════════════════════════════════════════════ -->
+<section id="s3">
+  <h2><span class="num">3</span> 插件主入口（第 224 行起）</h2>
+  <div class="body">
+
+    <pre><code><span class="kw">const</span> <span class="fn">OhMyOpenCodeLite</span>: <span class="ty">Plugin</span> = <span class="kw">async</span> (ctx) => { ... }</code></pre>
+
+    <p>
+      <strong>OhMyOpenCodeLite</strong> 是一个符合 OpenCode SDK <code class="inline">Plugin</code> 签名的异步函数。
+      它接收 <code class="inline">ctx</code>（插件上下文，含 client、directory 等），返回一个包含各种钩子的对象。
+    </p>
+
+    <p>函数开头做了三件事：</p>
+    <ol style="padding-left:20px;">
+      <li><strong>生成会话 ID</strong> — 精确到分钟的时间戳，用于日志文件命名。</li>
+      <li><strong>初始化日志</strong> — 指向 <code class="inline">.omo/log/</code> 目录。</li>
+      <li><strong>环境变量禁用检查</strong> — 如果设置了 <code class="inline">OH_MY_OPENCODE_SLIM_DISABLE</code>，直接返回空对象 <code class="inline">{}</code>，整个插件不注册任何内容。</li>
+    </ol>
+
+    <h3 style="color:var(--accent2);margin-bottom:10px;margin-top:20px;">🔑 变量声明模式（第 235–277 行）</h3>
+    <p>
+      因为初始化代码在 <code class="inline">try</code> 块中，而 return 的钩子对象在 <code class="inline">try</code> 块之后，所以
+      <strong>所有变量必须在 try 外面声明为 <code class="inline">let</code></strong>，才能在闭包中被下方 return 的钩子捕获。
+      这是一种常见的 <em>hoisting-for-closure</em> 模式。
+    </p>
+
+    <div class="pair">
+      <div>
+        <h4 style="color:var(--green)">✅ 正确做法</h4>
+        <pre style="margin:0;font-size:0.8em;"><code><span class="kw">let</span> config, agents, tools;  <span class="cm">// 外面声明</span>
+<span class="kw">try</span> {
+  config = ...;              <span class="cm">// try 内赋值</span>
+} <span class="kw">catch</span> { throw err; }
+<span class="kw">return</span> { agent: agents };   <span class="cm">// 闭包可访问 ✅</span></code></pre>
+      </div>
+      <div>
+        <h4 style="color:var(--red)">❌ 错误做法</h4>
+        <pre style="margin:0;font-size:0.8em;"><code><span class="kw">try</span> {
+  <span class="kw">const</span> config = ...;         <span class="cm">// 块级作用域</span>
+} <span class="kw">catch</span> { throw err; }
+<span class="kw">return</span> { agent: agents };   <span class="cm">// ❌ config 不可用</span></code></pre>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- S4: try 块初始化 -->
+<!-- ════════════════════════════════════════════════════ -->
+<section id="s4">
+  <h2><span class="num">4</span> <code class="inline">try</code> 块：6 步初始化流程（第 281–491 行）</h2>
+  <div class="body">
+
+    <p>初始化是文件的核心，共分 <strong>6 个步骤</strong>，任何一步失败都会记录错误日志并重新抛出异常：</p>
+
+    <!-- 步骤 1 -->
+    <div style="border-left:3px solid var(--accent);padding-left:16px;margin:18px 0;">
+      <h3 style="color:var(--accent);">步骤 1：加载配置文件</h3>
+      <p>调用 <code class="inline">loadPluginConfig(ctx.directory)</code> 合并全局 + 项目级 + preset 覆盖。</p>
+      <p>接着是一道<strong>防御性安全网</strong>：如果 <code class="inline">getActiveRuntimePreset()</code> 返回非空（说明 /preset 命令切换过），则：</p>
+      <ul style="padding-left:20px;">
+        <li>覆盖 <code class="inline">config.preset</code></li>
+        <li>把运行时 preset 的 Agent 覆盖 <code class="inline">deepMerge</code> 进 <code class="inline">config.agents</code></li>
+        <li>若 preset 在配置中已不存在 → 清除过期状态</li>
+      </ul>
+      <p class="footnote">💡 设计原因：client.config.update() → Instance.dispose() 可能触发插件重跑，此安全网确保 /preset 切换在热重载后不丢失。</p>
+    </div>
+
+    <!-- 步骤 2 -->
+    <div style="border-left:3px solid var(--green);padding-left:16px;margin:18px 0;">
+      <h3 style="color:var(--green);">步骤 2：构建 Agent 基础数据</h3>
+      <ol style="padding-left:20px;">
+        <li><code class="inline">getDisabledAgents(config)</code> → 算出禁用的 Agent 名集合</li>
+        <li><code class="inline">createDisplayNameMentionRewriter(config)</code> → "@显示名 → @Agent名" 重写器</li>
+        <li><code class="inline">createAgents(config, ...)</code> → 原始 Agent 定义数组（含 prompt、权限等）</li>
+        <li><code class="inline">getAgentConfigs(config, ...)</code> → 转成 SDK 兼容的 Agent 字典格式</li>
+        <li>从 <code class="inline">agentDefs._modelArray</code> 构建 <code class="inline">modelArrayMap</code>（Agent→模型数组）和 <code class="inline">runtimeChains</code>（Agent→模型ID回退链）</li>
+      </ol>
+    </div>
+
+    <!-- 步骤 3 -->
+    <div style="border-left:3px solid var(--yellow);padding-left:16px;margin:18px 0;">
+      <h3 style="color:var(--yellow);">步骤 3：解析多路复用器配置</h3>
+      <p>填充 <code class="inline">multiplexerConfig</code>，缺省值：</p>
+      <table style="width:100%;font-size:0.85em;margin:10px 0;" cellpadding="6">
+        <tr><td><code class="inline">type</code></td><td><code class="inline">'none'</code></td><td>关闭 / tmux / zellij</td></tr>
+        <tr><td><code class="inline">layout</code></td><td><code class="inline">'main-vertical'</code></td><td>子 Agent 窗格布局</td></tr>
+        <tr><td><code class="inline">main_pane_size</code></td><td><code class="inline">60</code></td><td>主窗格百分比</td></tr>
+        <tr><td><code class="inline">zellij_pane_mode</code></td><td><code class="inline">'agent-tab'</code></td><td>zellij 窗格模式</td></tr>
+      </table>
+      <p>然后判断 <code class="inline">multiplexerEnabled</code>：配置了 + 实际在 tmux/zellij 会话内 → true。如果启用，启动后台定时检测二进制可用性。</p>
+    </div>
+
+    <!-- 步骤 4 -->
+    <div style="border-left:3px solid var(--purple);padding-left:16px;margin:18px 0;">
+      <h3 style="color:var(--purple);">步骤 4：初始化管理器与钩子</h3>
+      <p>这是最长的步骤，依次创建：</p>
+      <div class="info-grid">
+        <div class="card"><div class="card-title">SubagentDepthTracker</div><div class="card-desc">防止子 Agent 无限递归委派</div></div>
+        <div class="card"><div class="card-title">CouncilManager → createCouncilTool</div><div class="card-desc">仅当 config.council 有配置时才创建</div></div>
+        <div class="card"><div class="card-title">createBuiltinMcps</div><div class="card-desc">内置 MCP 服务器（传入禁用列表 + websearch 配置）</div></div>
+        <div class="card"><div class="card-title">acp_run 工具</div><div class="card-desc">仅当配置了 ACP Agent 时才注册</div></div>
+        <div class="card"><div class="card-title">createWebfetchTool</div><div class="card-desc">网页抓取（依赖 jsdom）</div></div>
+        <div class="card"><div class="card-title">BackgroundJobBoard</div><div class="card-desc">后台可复用会话看板（最多 2 个/Agent）</div></div>
+        <div class="card"><div class="card-title">MultiplexerSessionManager</div><div class="card-desc">tmux/zellij 中 spawn/销毁窗格</div></div>
+        <div class="card"><div class="card-title">createAutoUpdateCheckerHook</div><div class="card-desc">插件 + Companion 双通道自动更新</div></div>
+        <div class="card"><div class="card-title">createPhaseReminderHook</div><div class="card-desc">Plan/Spec/Execute 工作流阶段提醒</div></div>
+        <div class="card"><div class="card-title">createFilterAvailableSkillsHook</div><div class="card-desc">按 Agent/配置过滤可用 Skill</div></div>
+        <div class="card"><div class="card-title">sessionAgentMap</div><div class="card-desc">会话ID → Agent名 映射（serve 模式注入用）</div></div>
+        <div class="card"><div class="card-title">createPostFileToolNudgeHook</div><div class="card-desc">文件写入后提示 /review、/simplify 等</div></div>
+        <div class="card"><div class="card-title">createChatHeadersHook</div><div class="card-desc">附加自定义 HTTP 请求头</div></div>
+        <div class="card"><div class="card-title">createDelegateTaskRetryHook</div><div class="card-desc">委派失败时注入重试引导</div></div>
+        <div class="card"><div class="card-title">createApplyPatchHook</div><div class="card-desc">修正旧格式 apply_patch 参数</div></div>
+        <div class="card"><div class="card-title">createJsonErrorRecoveryHook</div><div class="card-desc">模型输出不合法 JSON 时自动修复</div></div>
+        <div class="card"><div class="card-title">ForegroundFallbackManager</div><div class="card-desc">API 限流/错误时自动切回退链模型</div></div>
+        <div class="card"><div class="card-title">三个命令钩子</div><div class="card-desc">/deepwork、/reflect、/loop</div></div>
+        <div class="card"><div class="card-title">createTaskSessionManagerHook</div><div class="card-desc">管理 orchestrator 的可复用后台会话</div></div>
+        <div class="card"><div class="card-title">createInterviewManager</div><div class="card-desc">/interview 交互式提问</div></div>
+        <div class="card"><div class="card-title">createPresetManager</div><div class="card-desc">/preset 模型组合切换</div></div>
+        <div class="card"><div class="card-title">CompanionManager</div><div class="card-desc">Companion 进程生命周期</div></div>
+        <div class="card"><div class="card-title">createCancelTaskTool</div><div class="card-desc">取消运行中的后台任务</div></div>
+      </div>
+    </div>
+
+    <!-- 步骤 5 -->
+    <div style="border-left:3px solid var(--accent2);padding-left:16px;margin:18px 0;">
+      <h3 style="color:var(--accent2);">步骤 5：汇总工具 & 过滤</h3>
+      <p>将条件创建的工具合并为一个 <code class="inline">tools</code> 字典：</p>
+      <pre><code>tools = {
+  ...councilTools,       <span class="cm">// council 审议（可选）</span>
+  ...cancelTaskTools,    <span class="cm">// cancel_task</span>
+  ...acpRunTools,        <span class="cm">// acp_run（可选）</span>
+  webfetch,              <span class="cm">// 网页抓取</span>
+  ast_grep_search,       <span class="cm">// AST-Grep 搜索</span>
+  ast_grep_replace,      <span class="cm">// AST-Grep 替换</span>
+}</code></pre>
+      <p>然后按用户配置的 <code class="inline">disabled_tools</code> 列表过滤——被禁用的工具从最终字典中剔除。</p>
+    </div>
+
+    <!-- 初始化流程图 -->
+    <div style="background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:20px;margin-top:18px;">
+      <h4 style="text-align:center;color:#8b949e;margin-bottom:16px;">📊 初始化流程图</h4>
+      <div class="flow">
+        <div class="node start">生成会话ID</div>
+        <div class="arrow">→</div>
+        <div class="node decision">环境变量禁用?</div>
+        <div class="arrow">→</div>
+        <div class="node start">1. 加载配置</div>
+        <div class="arrow">→</div>
+        <div class="node process">2. 构建Agent数据</div>
+        <div class="arrow">→</div>
+        <div class="node process">3. 解析复用器</div>
+      </div>
+      <div class="flow" style="margin-top:8px;">
+        <div class="node process">4. 初始化管理器</div>
+        <div class="arrow">→</div>
+        <div class="node process">5. 汇总&过滤工具</div>
+        <div class="arrow">→</div>
+        <div class="node decision">6. 健康检查</div>
+        <div class="arrow">→</div>
+        <div class="node end">返回钩子对象</div>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- S5: 健康检查 & 异步任务 -->
+<!-- ════════════════════════════════════════════════════ -->
+<section id="s5">
+  <h2><span class="num">5</span> 健康检查 & 异步启动任务（第 493–557 行）</h2>
+  <div class="body">
+
+    <h3 style="color:var(--yellow);">🏥 注册数健康检查（不阻塞）</h3>
+    <p>
+      init 成功后立即比对注册数：Agent 数 ≥ 5、工具数 ≥ 4、MCP 数 ≥ 1（或用户禁用了全部 MCP 时 ≥ 0）。
+      低于阈值时<strong>发出警告但不阻塞</strong>，提示用户可能是 <code class="inline">jsdom</code> 等依赖加载失败。
+    </p>
+
+    <h3 style="color:var(--accent);">🧪 jsdom 异步探测（非阻塞）</h3>
+    <p>
+      调用 <code class="inline">probeJSDOM().then(...)</code> 而不 await——确保 jsdom 探测不会拖慢插件启动。
+      如果 jsdom 有问题，告警会在启动后的短时间内出现在日志里。
+    </p>
+
+    <h3 style="color:var(--green);">🔄 Companion 版本保证</h3>
+    <p>
+      如果 <code class="inline">config.companion.enabled === true</code>，在启动时调用
+      <code class="inline">ensureCompanionVersion()</code> 确保 companion 二进制是最新版。
+      下载超时 3 秒，文件锁超时 500ms。更新完成后调用 <code class="inline">companionManager.onLoad()</code> 通知管理器。
+    </p>
+
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- S6: resolveTuiVariantForModel -->
+<!-- ════════════════════════════════════════════════════ -->
+<section id="s6">
+  <h2><span class="num">6</span> TUI 模型变体反查（第 559–600 行）</h2>
+  <div class="body">
+    <p>
+      <code class="inline">resolveTuiVariantForModel(agentName, model)</code> 是一个闭包内的辅助函数，
+      用于根据 TUI 中显示的模型 ID，反查对应的 <code class="inline">variant</code> 变体名（如 <code class="inline">"thinking"</code>、<code class="inline">"fast"</code> 等）。
+    </p>
+    <p><strong>查找优先级：</strong></p>
+    <ol style="padding-left:20px;">
+      <li>在 <code class="inline">modelArrayMap[agentName]</code> 中匹配模型 ID → 取匹配项的 variant</li>
+      <li>如果恰好一个匹配 → 返回其 variant（否则回退 defaultVariant）</li>
+      <li>如果多个同名 id 冲突 → 返回 <code class="inline">undefined</code>（无法判断）</li>
+      <li>如果不在回退链里 → 检查 <code class="inline">agents.&lt;name&gt;.variant</code> 配置</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- S7: return 钩子对象 -->
+<!-- ════════════════════════════════════════════════════ -->
+<section id="s7">
+  <h2><span class="num">7</span> <code class="inline">return</code> 导出的钩子对象（第 605–1342 行）</h2>
+  <div class="body">
+
+    <p>
+      这是文件的核心产出：返回给 OpenCode SDK 的对象包含 <strong>14 个注册项</strong>：
+      3 个静态导出 + 1 个 config 钩子 + 1 个 event 钩子 + 8 个生命周期钩子。
+    </p>
+
+    <h3 style="color:var(--accent);">📋 静态导出</h3>
+    <table class="hooks">
+      <tr><th>键名</th><th>值</th><th>说明</th></tr>
+      <tr><td><code class="inline">name</code></td><td><code class="inline">"oh-my-opencode-slim"</code></td><td>插件名，日志与 UI 标识</td></tr>
+      <tr><td><code class="inline">agent</code></td><td><code class="inline">agents</code> 字典</td><td>所有注册的 Agent 定义</td></tr>
+      <tr><td><code class="inline">tool</code></td><td><code class="inline">tools</code> 字典</td><td>所有注册的工具定义</td></tr>
+      <tr><td><code class="inline">mcp</code></td><td><code class="inline">mcps</code> 字典</td><td>所有注册的 MCP 服务器</td></tr>
+    </table>
+
+    <h3 style="color:var(--purple);margin-top:24px;">🔧 生命周期钩子一览</h3>
+    <table class="hooks">
+      <tr><th>钩子名</th><th>所在行</th><th>功能描述</th></tr>
+      <tr>
+        <td><code class="inline">config</code></td>
+        <td>614–906</td>
+        <td>最复杂的钩子。合并插件配置到 OpenCode 全局 config：设置 default_agent → 合并 Agent 配置 → 解析模型数组 → 运行时 preset 覆盖 → 记录 TUI 模型 → 合并 MCP → 生成 permission 规则 → 注册斜杠命令</td>
+      </tr>
+      <tr>
+        <td><code class="inline">event</code></td>
+        <td>909–1054</td>
+        <td>监听全部运行时事件：message.updated（记录TUI模型）、session.created（委派深度追踪）、session.status（companion同步）、session.deleted（清理）、permission.asked/replied（companion输入状态）、多路复用器窗格管理、模型降级回退、自动更新检查、interview事件、task会话管理</td>
+      </tr>
+      <tr>
+        <td><code class="inline">tool.execute.before</code></td>
+        <td>1058–1079</td>
+        <td>工具执行前拦截：修复 apply_patch 旧参数 + task 会话管理</td>
+      </tr>
+      <tr>
+        <td><code class="inline">command.execute.before</code></td>
+        <td>1083–1128</td>
+        <td>斜杠命令执行前拦截：将 /interview、/preset、/deepwork、/reflect、/loop 的用户输入转成结构化 parts</td>
+      </tr>
+      <tr>
+        <td><code class="inline">chat.headers</code></td>
+        <td>1131</td>
+        <td>聊天请求发出前注入自定义 HTTP 请求头</td>
+      </tr>
+      <tr>
+        <td><code class="inline">chat.message</code></td>
+        <td>1135–1164</td>
+        <td>每次聊天消息时记录"会话 → 使用的 Agent"映射（serve 模式 system prompt 注入需要），同时通知 companion 该会话正在工作</td>
+      </tr>
+      <tr>
+        <td><code class="inline">experimental.chat.system.transform</code></td>
+        <td>1173–1211</td>
+        <td>LLM 调用前改写 system prompt 数组：补上 orchestrator prompt（含用户自定义替换/追加）、合并多条 system 为一条以兼容只接受单条 system 的 provider</td>
+      </tr>
+      <tr>
+        <td><code class="inline">experimental.chat.messages.transform</code></td>
+        <td>1219–1261</td>
+        <td>LLM 调用前改写 messages 列表：1) @显示名→@Agent名 重写、2) 剥离图片并提示委派 @observer、3) 执行 task/阶段/技能 三个子钩子</td>
+      </tr>
+      <tr>
+        <td><code class="inline">tool.execute.after</code></td>
+        <td>1266–1341</td>
+        <td>工具执行后处理（open-fail 模式，单个失败不影响其余）：委派失败重试引导 → JSON 错误恢复 → 文件工具提示 → task 会话清理</td>
+      </tr>
+    </table>
+
+    <h3 style="color:var(--accent);margin-top:24px;">🔬 config() 钩子内部详解</h3>
+    <p><code class="inline">config()</code> 是整个插件中逻辑最密集的钩子，以下是它的内部流程：</p>
+    <div class="flow" style="font-size:0.8em;flex-wrap:wrap;">
+      <div class="node start">1. 设置 default_agent</div>
+      <div class="arrow">→</div>
+      <div class="node process">2. 合并 Agent 配置</div>
+      <div class="arrow">→</div>
+      <div class="node process">3. 解析模型数组首项</div>
+      <div class="arrow">→</div>
+      <div class="node decision">4. 运行时 preset 覆盖</div>
+      <div class="arrow">→</div>
+      <div class="node process">5. 还原旧 preset 字段</div>
+    </div>
+    <div class="flow" style="font-size:0.8em;margin-top:6px;">
+      <div class="node process">6. 记录 TUI 模型</div>
+      <div class="arrow">→</div>
+      <div class="node process">7. 合并 MCP 配置</div>
+      <div class="arrow">→</div>
+      <div class="node process">8. 生成 permission 规则</div>
+      <div class="arrow">→</div>
+      <div class="node end">9. 注册斜杠命令</div>
+    </div>
+
+    <h4 style="margin-top:20px;color:var(--accent2);">第 4–5 步特别说明：Preset 切换的复杂状态管理</h4>
+    <p>
+      当用户在对话中用 <code class="inline">/preset</code> 切换模型组合时，新的 preset 可能只覆盖部分 Agent。
+      未被新 preset 覆盖的 Agent 需要<strong>还原到配置文件 baseline</strong>，否则会残留上次 preset 的旧值。
+      这就是第 749–802 行的逻辑：遍历上一个 preset 中、新 preset 未覆盖的 Agent，逐个字段（model/variant/temperature/options）还原为 baseline 或清理。
+    </p>
+
+    <h3 style="color:var(--accent);margin-top:24px;">🧵 tool.execute.after 的 open-fail 模式</h3>
+    <p>
+      行 1272–1288 定义了一个 <code class="inline">runPostToolHook</code> 包装器，每个子钩子都用 try/catch 包裹：
+      <strong>单个钩子失败不影响其余钩子执行</strong>。四个子钩子依次执行：
+    </p>
+    <ol style="padding-left:20px;">
+      <li><strong>委派任务重试</strong> — 任务委派失败时给 LLM 注入重试引导</li>
+      <li><strong>JSON 错误恢复</strong> — 工具返回里有 JSON 解析错误 → 生成建议让 LLM 自动修复</li>
+      <li><strong>文件工具提示</strong> — 写文件后提示用 /review、/simplify 等命令复核</li>
+      <li><strong>Task 会话清理</strong> — 更新可复用会话状态</li>
+    </ol>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- S8: 类型导出 -->
+<!-- ════════════════════════════════════════════════════ -->
+<section id="s8">
+  <h2><span class="num">8</span> 类型导出（第 1347–1361 行）</h2>
+  <div class="body">
+    <p>文件最后 <code class="inline">export type</code> 了以下类型，供第三方在消费此插件时使用：</p>
+    <table class="hooks">
+      <tr><th>类型</th><th>来源</th><th>说明</th></tr>
+      <tr><td><code class="inline">AgentName</code></td><td><code class="inline">./config</code></td><td>所有 Agent 名的联合类型</td></tr>
+      <tr><td><code class="inline">AgentOverrideConfig</code></td><td><code class="inline">./config</code></td><td>Agent 覆盖配置（model/variant/temperature/options）</td></tr>
+      <tr><td><code class="inline">McpName</code></td><td><code class="inline">./config</code></td><td>内置 MCP 名的联合类型</td></tr>
+      <tr><td><code class="inline">MultiplexerConfig</code></td><td><code class="inline">./config</code></td><td>多路复用器完整配置</td></tr>
+      <tr><td><code class="inline">MultiplexerLayout</code></td><td><code class="inline">./config</code></td><td>布局选项的联合类型</td></tr>
+      <tr><td><code class="inline">MultiplexerType</code></td><td><code class="inline">./config</code></td><td>后端类型（none | tmux | zellij）</td></tr>
+      <tr><td><code class="inline">PluginConfig</code></td><td><code class="inline">./config</code></td><td>完整插件配置类型</td></tr>
+      <tr><td><code class="inline">TmuxConfig</code></td><td><code class="inline">./config</code></td><td>tmux 专属配置</td></tr>
+      <tr><td><code class="inline">TmuxLayout</code></td><td><code class="inline">./config</code></td><td>tmux 布局联合类型</td></tr>
+      <tr><td><code class="inline">RemoteMcpConfig</code></td><td><code class="inline">./mcp</code></td><td>远程 MCP 服务器配置类型</td></tr>
+    </table>
+  </div>
+</section>
+
+<!-- ════════════════════════════════════════════════════ -->
+<!-- 总结 -->
+<!-- ════════════════════════════════════════════════════ -->
+<section>
+  <h2><span class="num">📌</span> 架构总结</h2>
+  <div class="body">
+
+    <p>
+      <strong>src/index.ts</strong> 是整个插件的<strong>组装层（composition root）</strong>。
+      它不包含业务逻辑，只负责：
+    </p>
+
+    <div class="info-grid">
+      <div class="card">
+        <div class="card-title">🔗 依赖组装</div>
+        <div class="card-desc">将 agents/、hooks/、tools/、mcp/、config/、council/、multiplexer/、companion/、interview/ 等子系统的工厂函数调用串联起来。</div>
+      </div>
+      <div class="card">
+        <div class="card-title">🔄 生命周期管理</div>
+        <div class="card-desc">通过 14 个钩子函数，精确地在 OpenCode SDK 的各个生命周期节点（config、event、tool.execute、chat.*、experimental.*、command.*）注入插件行为。</div>
+      </div>
+      <div class="card">
+        <div class="card-title">🛡️ 防御性编程</div>
+        <div class="card-desc">环境变量禁用、try/catch 初始化、open-fail 子钩子、健康检查告警、jsdom 非阻塞探测、preset 安全网——处处体现容错设计。</div>
+      </div>
+      <div class="card">
+        <div class="card-title">🎛️ 条件激活</div>
+        <div class="card-desc">Council、ACP、多路复用器、Companion 等子系统均按配置条件创建——没有配置就不注册，保持插件精简。</div>
+      </div>
+    </div>
+
+    <div style="background:var(--code-bg);border:1px solid var(--border);border-radius:8px;padding:20px;margin-top:20px;">
+      <h4 style="color:var(--accent);margin-bottom:12px;">🏗️ 高层架构图</h4>
+      <pre style="margin:0;font-size:0.82em;line-height:1.6;"><code>                        ┌─────────────────────────┐
+                        │     OpenCode SDK        │
+                        │  (Plugin 接口消费者)      │
+                        └───────────┬─────────────┘
+                                    │ 调用
+                        ┌───────────▼─────────────┐
+                        │   OhMyOpenCodeLite(ctx) │  ← <strong>src/index.ts</strong>
+                        │   插件主入口/组装层       │
+                        └───────────┬─────────────┘
+                                    │ 组装
+            ┌───────────┬───────────┼───────────┬───────────┐
+            ▼           ▼           ▼           ▼           ▼
+       ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐ ┌────────┐
+       │ agents │ │ hooks  │ │ tools  │ │  mcp   │ │config  │
+       │ Agent  │ │生命周期│ │AST-grep│ │内置MCP │ │加载/合并│
+       │ 定义    │ │钩子    │ │webfetch│ │服务器  │ │preset  │
+       └────────┘ └────────┘ │cancel  │ └────────┘ └────────┘
+                             │acp_run │
+            ┌───────────┬────┴────────┴───┬───────────┐
+            ▼           ▼                ▼           ▼
+       ┌────────┐ ┌────────┐      ┌────────┐  ┌──────────┐
+       │council │ │companion│     │multiplex│ │interview │
+       │多Agent │ │辅助进程 │      │tmux/    │ │交互式提问│
+       │审议    │ │管理     │      │zellij   │ │          │
+       └────────┘ └────────┘      └────────┘  └──────────┘</code></pre>
+    </div>
+
+    <div class="footnote" style="margin-top:24px;">
+      📄 文件路径：<code>d:\code\oh-my-opencode-slim\src\index.ts</code><br>
+      📏 总行数：1361 行（含注释）<br>
+      📅 生成时间：2026-07-02<br>
+      🔗 项目：oh-my-opencode-slim — OpenCode AI 编程助手的插件增强框架
+    </div>
+
+  </div>
+</section>
+
+</div>
+
+</body>
+</html>
